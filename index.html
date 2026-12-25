@@ -39,7 +39,7 @@
   #go{font-size:clamp(16px,4.6vw,24px);padding:18px 26px;animation:pulse 2s infinite}
   @keyframes pulse{50%{box-shadow:0 0 30px #ff8a1e,0 0 14px #ff8a1e55 inset}}
   #look{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:none;text-align:center;pointer-events:none;
-    letter-spacing:.2em;text-transform:uppercase;font-size:clamp(12px,3.2vw,18px);text-shadow:0 0 12px #19e3ff;transition:opacity 1s;z-index:4}
+    letter-spacing:.2em;text-transform:uppercase;font-size:clamp(12px,3.2vw,18px);text-shadow:0 0 12px #19e3ff;transition:opacity .35s ease-out;z-index:4}
   .ph{width:46px;height:82px;border:2px solid #bff6ff;border-radius:9px;margin:0 auto 18px;box-shadow:0 0 16px #19e3ff,0 0 10px #19e3ff55 inset;
     animation:up 2.4s ease-in-out infinite}
   @keyframes up{0%{transform:translateY(46px) perspective(300px) rotateX(0);opacity:.3}60%,100%{transform:translateY(-50px) perspective(300px) rotateX(55deg);opacity:1}}
@@ -679,7 +679,7 @@ function updateCam(dt){
   if(gyroOn&&G.ok){
     const [f,u]=gyroTarget(),k=1-Math.exp(-dt*16);
     camF=nrm3(camF.map((v,i)=>v+(f[i]-v)*k));camU=nrm3(camU.map((v,i)=>v+(u[i]-v)*k));
-    if(lookOn&&camF[1]>.55){lookOn=false;setTimeout(()=>$("look").style.opacity=0,1200);}
+    if(lookOn&&camF[1]>.28)hideLook();
   }else{
     const yy=yaw+(clock-lastDrag>4?Math.sin(clock*.07)*.12:0);
     camF=[Math.sin(yy)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yy)*Math.cos(pitch)];camU=[0,1,0];
@@ -694,7 +694,9 @@ function updateCam(dt){
 }
 const touchy=matchMedia("(pointer:coarse)").matches&&typeof DeviceOrientationEvent!=="undefined";
 function onOri(e){if(e.alpha==null||e.beta==null)return;if(G.a0===null)G.a0=e.alpha;G.a=e.alpha-G.a0;G.b=e.beta;G.g=e.gamma;G.ok=true;}
-function showLook(){const l=$("look");l.style.display="block";l.style.opacity=1;lookOn=true;setTimeout(()=>{l.style.opacity=0;lookOn=false;},11000);}
+let lookT=0;
+function hideLook(){if(!lookOn)return;lookOn=false;clearTimeout(lookT);const l=$("look");l.style.opacity=0;lookT=setTimeout(()=>{l.style.display="none";},380);}
+function showLook(){const l=$("look");clearTimeout(lookT);l.style.display="block";l.style.opacity=1;lookOn=true;lookT=setTimeout(hideLook,9000);}
 async function enableGyro(){
   try{
     if(typeof DeviceOrientationEvent!=="undefined"&&typeof DeviceOrientationEvent.requestPermission==="function"){
@@ -739,6 +741,7 @@ function autoLaunch(){ // narastanie blisko obiektywu w jednym punkcie + losowe 
 }
 canvas.addEventListener("pointerdown",e=>{
   if(!soundAsked){soundAsked=true;initSound(true);} // pierwsze dotknięcie włącza dźwięk (wymóg przeglądarek)
+  if(lookOn)hideLook();
   drag={px:e.clientX,py:e.clientY,moved:0};$("hint").style.display="none";});
 canvas.addEventListener("pointermove",e=>{
   if(!drag)return;const dx=e.clientX-drag.px,dy=e.clientY-drag.py;drag.px=e.clientX;drag.py=e.clientY;drag.moved+=Math.abs(dx)+Math.abs(dy);
