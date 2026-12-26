@@ -105,9 +105,9 @@ function prog(vs,fs){
 }
 const P=prog(`
 attribute vec3 p;attribute vec4 c;attribute float s;attribute float sd;
-uniform mat4 m;uniform float k;uniform float mx;varying vec4 v;varying float vS;
-void main(){gl_Position=m*vec4(p,1.);v=c;vS=sd;gl_PointSize=clamp(s*k/gl_Position.w,2.,mx);}`,
-`precision mediump float;varying vec4 v;varying float vS;uniform float pt;uniform float dim;
+uniform mat4 m;uniform float k;uniform float mx;varying vec4 v;varying float vS;varying float vD;
+void main(){gl_Position=m*vec4(p,1.);v=c;vS=sd;vD=gl_Position.w;gl_PointSize=clamp(s*k/gl_Position.w,2.,mx);}`,
+`precision mediump float;varying vec4 v;varying float vS;varying float vD;uniform float pt;uniform float dim;uniform vec3 fogC;uniform float fogK;
 void main(){float a=1.;
  if(pt>1.5){ // dym: miękki, zaszumiony obłok
   vec2 q=gl_PointCoord-.5;float an=vS*6.283;q=mat2(cos(an),-sin(an),sin(an),cos(an))*q;
@@ -115,7 +115,10 @@ void main(){float a=1.;
   d+=.22*sin(q.x*9.+vS*40.)*sin(q.y*8.-vS*23.)+.12*sin(q.x*19.+vS*7.)*sin(q.y*17.+vS*13.);
   float f=clamp(1.-d,0.,1.);gl_FragColor=vec4(v.rgb,v.a*dim*f*f*(3.-2.*f));return;}
  if(pt>.5){float d=length(gl_PointCoord-.5)*2.;if(d>1.)discard;a=pow(1.-d,2.2)+.35*step(d,.25);}
- gl_FragColor=vec4(v.rgb*v.a*dim*a,1.);}`);
+ float fg=fogK>0.?1.-exp(-max(0.,vD-35.)*fogK):0.;
+ vec3 col=mix(v.rgb,fogC,fg*step(.5,fogK));
+ float al=v.a*dim*a*(fogK>0.?1.-fg*.78:1.);
+ gl_FragColor=vec4(col*al,1.);}`);
 const F=prog(`attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`,
 `precision mediump float;uniform float a;void main(){gl_FragColor=vec4(0.,0.,0.,a);}`);
 
@@ -176,7 +179,7 @@ function mkFBO(){ // bufor smug (fajerwerki) renderowany osobno, potem dodawany 
   gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
 }
-const loc={dim:gl.getUniformLocation(P,"dim"),sd:gl.getAttribLocation(P,"sd"),mx:gl.getUniformLocation(P,"mx"),p:gl.getAttribLocation(P,"p"),c:gl.getAttribLocation(P,"c"),s:gl.getAttribLocation(P,"s"),
+const loc={fogC:gl.getUniformLocation(P,"fogC"),fogK:gl.getUniformLocation(P,"fogK"),dim:gl.getUniformLocation(P,"dim"),sd:gl.getAttribLocation(P,"sd"),mx:gl.getUniformLocation(P,"mx"),p:gl.getAttribLocation(P,"p"),c:gl.getAttribLocation(P,"c"),s:gl.getAttribLocation(P,"s"),
   m:gl.getUniformLocation(P,"m"),k:gl.getUniformLocation(P,"k"),pt:gl.getUniformLocation(P,"pt")};
 const fLoc={p:gl.getAttribLocation(F,"p"),a:gl.getUniformLocation(F,"a")};
 const quad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,quad);
@@ -186,7 +189,7 @@ gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_
 const STR=9;
 function mkBuf(max){return{a:new Float32Array(max*STR),n:0,max,b:gl.createBuffer()};}
 const LB=mkBuf(70000),PB=mkBuf(25000);
-const GB=mkBuf(6000),MB=mkBuf(4000),ME=mkBuf(4000),SB=mkBuf(1200);
+const GB=mkBuf(6000),MB=mkBuf(6000),ME=mkBuf(8000),SB=mkBuf(1200);
 const MAXPS=Math.min(256,gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1]);
 const SMOKE=1; // intensywność dymu (0 = wyłączony)
 function pushV(B,x,y,z,r,g,b,a,s,sd){
@@ -462,87 +465,92 @@ function updateSim(dt){
   if(smoke.length>800)smoke.splice(0,smoke.length-800);
 }
 
-function buildGrid(){ // kartezjańska siatka TRON + niskopoligonalne, ciemne góry z czerwonymi krawędziami
+function buildGrid(){ // gęste środowisko TRON Outlands + panorama wieżowców + dalekie góry we mgle
   GB.n=0;MB.n=0;ME.n=0;
-  const c=[.08,.75,1],LIM=84,STEP=6,SEG=12;
-  const gFade=(x,z)=>Math.max(0,.28*(1-Math.hypot(x,z)/92));
+  const c=[.08,.75,1],LIM=112,STEP=8,SEG=16;
+  const gFade=(x,z)=>Math.max(0,.28*(1-Math.hypot(x,z)/122));
   for(let v=-LIM;v<=LIM;v+=STEP){
     for(let t=-LIM;t<LIM;t+=SEG){
       line(GB,v,0,t,v,0,t+SEG,c,gFade(v,t),gFade(v,t+SEG));
       line(GB,t,0,v,t+SEG,0,v,c,gFade(t,v),gFade(t+SEG,v));
     }
   }
-  // klastry górskie wokół horyzontu (z przerwami płaskiego horyzontu, jak w TRON: Legacy)
-  const clusters=[
-    [-.65,.34,13.5,60],[-.08,.12,4.5,72],[.45,.32,12.5,58],
-    [1.35,.36,14.5,64],[2.25,.28,10.5,62],[3.05,.38,15.5,60],
-    [3.95,.26,9.5,68],[4.85,.34,13.0,62]
-  ];
-  const ec=[1,.18,.08],light=norm([.3,.65,.7]);
+  const ec=[1,.18,.08],ec2=[1,.35,.12],light=norm([.3,.65,.7]);
   const tri=(a,b,d)=>{
     const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[d[0]-a[0],d[1]-a[1],d[2]-a[2]];
     let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
     const l=Math.hypot(n[0],n[1],n[2])||1;n=[n[0]/l,n[1]/l,n[2]/l];
     if(n[1]<0)n=[-n[0],-n[1],-n[2]];
-    const sh=.018+.055*Math.max(0,n[0]*light[0]+n[1]*light[1]+n[2]*light[2]);
-    const fc=[sh*.95,sh*.98,sh*1.12];
+    const sh=.016+.052*Math.max(0,n[0]*light[0]+n[1]*light[1]+n[2]*light[2]);
+    const fc=[sh*.92,sh*.98,sh*1.15];
     for(const p of [a,b,d])pushV(MB,p[0],p[1],p[2],fc[0],fc[1],fc[2],1,0);
   };
-  const edge=(a,b)=>line(ME,a[0],a[1],a[2],b[0],b[1],b[2],ec,.88);
-  clusters.forEach(([az0,span,hMax,r0],ci)=>{
-    const n=6,pts=[];
-    for(let i=0;i<=n;i++){
-      const u=i/n,az=az0+(u-.5)*span,env=Math.sin(u*Math.PI);
-      const pk=(i===0||i===n)?0:hMax*(.45+.55*Math.abs(Math.sin(ci*3.1+i*1.9)))*env;
-      const r=r0+Math.sin(i*2.3+ci)*4;
-      pts.push({
-        top:[Math.sin(az)*r,pk,-Math.cos(az)*r],
-        inB:[Math.sin(az)*(r-6.5),0,-Math.cos(az)*(r-6.5)],
-        outB:[Math.sin(az)*(r+6.5),0,-Math.cos(az)*(r+6.5)],
-        mid:i>0&&i<n&&i%2===1?[Math.sin(az)*(r-3.2),pk*.46,-Math.cos(az)*(r-3.2)]:null
-      });
-    }
-    for(let i=0;i<n;i++){
-      const A=pts[i],B=pts[i+1];
-      if(A.mid){
-        tri(A.inB,B.inB,A.mid);tri(A.mid,B.inB,B.top);tri(A.mid,B.top,A.top);
-        edge(A.inB,B.inB);edge(A.inB,A.mid);edge(B.inB,A.mid);edge(A.mid,B.top);edge(A.mid,A.top);edge(A.top,B.top);
-      }else if(B.mid){
-        tri(A.inB,B.inB,B.mid);tri(A.inB,B.mid,A.top);tri(B.mid,B.top,A.top);
-        edge(A.inB,B.inB);edge(A.inB,B.mid);edge(B.inB,B.mid);edge(B.mid,A.top);edge(B.mid,B.top);edge(A.top,B.top);
-      }else{
-        tri(A.inB,B.inB,B.top);tri(A.inB,B.top,A.top);
-        edge(A.inB,B.inB);edge(A.inB,B.top);edge(A.top,B.top);
+  const edge=(a,b,col,al)=>line(ME,a[0],a[1],a[2],b[0],b[1],b[2],col||ec,al===undefined?.88:al);
+  const addMount=(clusters,col,al)=>{
+    clusters.forEach(([az0,span,hMax,r0],ci)=>{
+      const n=6,pts=[];
+      for(let i=0;i<=n;i++){
+        const u=i/n,az=az0+(u-.5)*span,env=Math.sin(u*Math.PI);
+        const pk=(i===0||i===n)?0:hMax*(.42+.58*Math.abs(Math.sin(ci*3.1+i*1.9)))*env;
+        const r=r0+Math.sin(i*2.3+ci)*4.5;
+        pts.push({top:[Math.sin(az)*r,pk,-Math.cos(az)*r],
+          inB:[Math.sin(az)*(r-7),0,-Math.cos(az)*(r-7)],
+          outB:[Math.sin(az)*(r+7),0,-Math.cos(az)*(r+7)],
+          mid:i>0&&i<n&&i%2===1?[Math.sin(az)*(r-3.5),pk*.46,-Math.cos(az)*(r-3.5)]:null});
       }
-      if(i>0)edge(A.inB,A.top);
-      tri(A.top,B.top,B.outB);tri(A.top,B.outB,A.outB);
-    }
-  });
-  // fasady odległych budowli (monolity TRON w lukach horyzontu)
+      for(let i=0;i<n;i++){
+        const A=pts[i],B=pts[i+1];
+        if(A.mid){
+          tri(A.inB,B.inB,A.mid);tri(A.mid,B.inB,B.top);tri(A.mid,B.top,A.top);
+          edge(A.inB,B.inB,col,al);edge(A.inB,A.mid,col,al);edge(B.inB,A.mid,col,al);
+          edge(A.mid,B.top,col,al);edge(A.mid,A.top,col,al);edge(A.top,B.top,col,al);
+        }else if(B.mid){
+          tri(A.inB,B.inB,B.mid);tri(A.inB,B.mid,A.top);tri(B.mid,B.top,A.top);
+          edge(A.inB,B.inB,col,al);edge(A.inB,B.mid,col,al);edge(B.inB,B.mid,col,al);
+          edge(B.mid,A.top,col,al);edge(B.mid,B.top,col,al);edge(A.top,B.top,col,al);
+        }else{
+          tri(A.inB,B.inB,B.top);tri(A.inB,B.top,A.top);
+          edge(A.inB,B.inB,col,al);edge(A.inB,B.top,col,al);edge(A.top,B.top,col,al);
+        }
+        if(i>0)edge(A.inB,A.top,col,al);
+        tri(A.top,B.top,B.outB);tri(A.top,B.outB,A.outB);
+      }
+    });
+  };
+  // 1) bliższe skały i pasma Outlands + niskie turnie
+  addMount([
+    [-.68,.32,13,58],[-.22,.14,5.5,64],[.38,.30,12,56],[.95,.22,8.5,66],
+    [1.45,.34,14,62],[2.15,.26,10,60],[2.72,.18,6.5,68],[3.15,.36,15,58],
+    [3.88,.24,9.5,64],[4.48,.22,8.0,62],[4.95,.32,13,60],[5.45,.16,6.0,66]
+  ],ec,.88);
+  // 2) dalekie masywy górskie w zamgleniu (tło 360°)
+  addMount([
+    [-.45,.55,26,106],[.45,.50,24,112],[1.35,.55,28,108],[2.30,.50,22,115],
+    [3.25,.58,30,105],[4.20,.50,25,112],[5.15,.55,27,108]
+  ],ec2,.58);
+  // 3) gęsta panorama budynków TRON City (wiele pięter, korony, odległe drapacze chmur)
   const bC=[.08,.85,1],bC2=[1,.52,.14];
-  const bZones=[[-1.12,4],[-.08,5],[.88,4],[1.82,4],[2.65,3],[3.52,5],[4.42,4],[5.35,4]];
+  const box=(az,r,w,d,y0,y1,lc,al,hasStrip)=>{
+    const fw=[Math.sin(az),0,-Math.cos(az)],rt=[Math.cos(az),0,Math.sin(az)];
+    const pt=(s,f,y)=>[fw[0]*(r+f)+rt[0]*s,y,fw[2]*(r+f)+rt[2]*s];
+    const fL0=pt(-w,0,y0),fR0=pt(w,0,y0),fL1=pt(-w,0,y1),fR1=pt(w,0,y1);
+    const bL0=pt(-w,d,y0),bR0=pt(w,d,y0),bL1=pt(-w,d,y1),bR1=pt(w,d,y1);
+    tri(fL0,fR0,fR1);tri(fL0,fR1,fL1);tri(bL0,fL0,fL1);tri(bL0,fL1,bL1);tri(fR0,bR0,bR1);tri(fR0,bR1,fR1);
+    line(ME,fL0[0],y0,fL0[2],fL1[0],y1,fL1[2],lc,al*.4,al);
+    line(ME,fR0[0],y0,fR0[2],fR1[0],y1,fR1[2],lc,al*.4,al);
+    line(ME,fL1[0],y1,fL1[2],fR1[0],y1,fR1[2],lc,al);
+    const fl=3+Math.floor((y1-y0)/3.5);
+    for(let f=1;f<fl;f++){const y=y0+(y1-y0)*(f/fl);if(f%2===1)line(ME,fL0[0],y,fL0[2],fR0[0],y,fR0[2],lc,al*.45);}
+    if(hasStrip){const m0=pt(0,-.06,y0+(y1-y0)*.14),m1=pt(0,-.06,y1-.4);line(ME,m0[0],m0[1],m0[2],m1[0],m1[1],m1[2],lc,al*.7);}
+  };
+  const bZones=[[-1.08,7],[-.06,8],[.86,6],[1.82,7],[2.62,5],[3.54,8],[4.42,6],[5.36,7]];
   bZones.forEach(([azBase,cnt],zi)=>{
     for(let k=0;k<cnt;k++){
-      const az=azBase+(k-(cnt-1)/2)*.065+Math.sin(zi*4+k)*0.012;
-      const r=68+((zi*7+k*11)%19),w=2.4+((zi*3+k*5)%4)*.7,d=3.0,h=7.5+((zi*5+k*9)%11)*1.35;
-      const fw=[Math.sin(az),0,-Math.cos(az)],rt=[Math.cos(az),0,Math.sin(az)];
-      const pt=(s,f,y)=>[fw[0]*(r+f)+rt[0]*s,y,fw[2]*(r+f)+rt[2]*s];
-      const fL0=pt(-w,0,0),fR0=pt(w,0,0),fL1=pt(-w,0,h),fR1=pt(w,0,h);
-      const bL0=pt(-w,d,0),bR0=pt(w,d,0),bL1=pt(-w,d,h),bR1=pt(w,d,h);
-      tri(fL0,fR0,fR1);tri(fL0,fR1,fL1); // front
-      tri(bL0,fL0,fL1);tri(bL0,fL1,bL1); // lewy bok
-      tri(fR0,bR0,bR1);tri(fR0,bR1,fR1); // prawy bok
-      const lc=(zi+k)%5===0?bC2:bC,al=.45;
-      line(ME,fL0[0],0,fL0[2],fL1[0],h,fL1[2],lc,al*.4,al);
-      line(ME,fR0[0],0,fR0[2],fR1[0],h,fR1[2],lc,al*.4,al);
-      line(ME,fL1[0],h,fL1[2],fR1[0],h,fR1[2],lc,al); // krawędź dachu
-      // poziome pasy pięter i pionowy rdzeń świetlny na fasadzie
-      const floors=3+((zi+k)%4);
-      for(let f=1;f<floors;f++){
-        const y=h*(f/floors);
-        if(f%2===1||h>14)line(ME,fL0[0],y,fL0[2],fR0[0],y,fR0[2],lc,al*.48);
-      }
-      if((zi+k)%2===0){const m0=pt(0,-.05,h*.18),m1=pt(0,-.05,h*.92);line(ME,m0[0],m0[1],m0[2],m1[0],m1[1],m1[2],lc,al*.65);}
+      const az=azBase+(k-(cnt-1)/2)*.052+Math.sin(zi*4+k)*.01;
+      const far=k%2===1,r=(far?96:72)+((zi*7+k*11)%18),w=2.1+((zi*3+k*5)%4)*.6,h=(far?15:8)+((zi*5+k*9)%11)*1.45;
+      const lc=(zi+k)%5===0?bC2:bC,al=far?.36:.48;
+      box(az,r,w,3.2,0,h,lc,al,k%2===0);
+      if(h>15)box(az,r+.4,w*.56,2.2,h,h+4.2,lc,al*.9,true); // piętrowa korona wieżowca
     }
   });
 }
@@ -637,6 +645,7 @@ function render(time){
   gl.uniform1f(loc.k,canvas.height/(2*Math.tan(fov/2)));
   gl.uniform1f(loc.mx,MAXPS);
   gl.uniform1f(loc.dim,1);
+  gl.uniform1f(loc.fogK,0);
   draw(SB,gl.POINTS,2); // dym - zwykłe mieszanie alfa, pod światłem fajerwerków
   gl.blendFunc(gl.ONE,gl.ONE);
   draw(LB,gl.LINES,false);
@@ -659,6 +668,7 @@ function render(time){
   gl.uniform1f(loc.k,canvas.height/(2*Math.tan(fov/2)));
   gl.uniform1f(loc.mx,MAXPS);
   gl.uniform1f(loc.dim,1);
+  gl.uniform1f(loc.fogK,0);
   gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT);
   draw(MB,gl.TRIANGLES,false);                  // pełne ciemne bryły gór i budowli
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
