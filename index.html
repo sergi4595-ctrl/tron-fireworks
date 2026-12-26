@@ -152,7 +152,15 @@ void main(){
  gl_FragColor=vec4(col,1.);
 }`);
 const C=prog(VQ,`precision mediump float;uniform sampler2D tx;uniform vec2 r;
-void main(){gl_FragColor=vec4(texture2D(tx,gl_FragCoord.xy/r).rgb,1.);}`);
+vec3 bt(vec2 uv){vec3 c=texture2D(tx,uv).rgb;return max(c-.32,vec3(0.));} // próg bloomu: świecą tylko jasne rozbłyski i iskry
+void main(){
+ vec2 uv=gl_FragCoord.xy/r,px=max(1.,min(r.x,r.y)/900.)/r;
+ vec3 base=texture2D(tx,uv).rgb,bl=vec3(0.);
+ float d1=4.5,d2=12.0;
+ bl+=(bt(uv+vec2(d1,0.)*px)+bt(uv-vec2(d1,0.)*px)+bt(uv+vec2(0.,d1)*px)+bt(uv-vec2(0.,d1)*px))*.16;
+ bl+=(bt(uv+vec2(d2,d2)*px)+bt(uv+vec2(-d2,d2)*px)+bt(uv+vec2(d2,-d2)*px)+bt(uv+vec2(-d2,-d2)*px))*.09;
+ gl_FragColor=vec4(base+bl*.52,1.);
+}`);
 const sL={p:gl.getAttribLocation(S,"p"),r:gl.getUniformLocation(S,"r"),t:gl.getUniformLocation(S,"t"),fl:gl.getUniformLocation(S,"fl"),cf:gl.getUniformLocation(S,"cf"),cr:gl.getUniformLocation(S,"cr"),cu:gl.getUniformLocation(S,"cu"),th:gl.getUniformLocation(S,"th")};
 const cL={p:gl.getAttribLocation(C,"p"),tx:gl.getUniformLocation(C,"tx"),r:gl.getUniformLocation(C,"r")};
 let ftex=null,fbo=null;
