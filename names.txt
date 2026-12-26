@@ -1,0 +1,5 @@
+# Lista imion do sylwestrowego łańcuszka (jedno w linii lub po przecinku)
+Ania
+Tomek
+Kasia
+Marek
