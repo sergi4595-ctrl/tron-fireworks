@@ -660,10 +660,17 @@ function render(time){
   gl.uniform1f(loc.mx,MAXPS);
   gl.uniform1f(loc.dim,1);
   gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT);
-  draw(MB,gl.TRIANGLES,false);                  // pełne ciemne bryły gór
+  draw(MB,gl.TRIANGLES,false);                  // pełne ciemne bryły gór i budowli
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
   draw(GB,gl.LINES,false);                      // kartezjańska siatka podłoża
-  draw(ME,gl.LINES,false);                      // czerwone krawędzie gór
+  draw(ME,gl.LINES,false);                      // krawędzie gór i budowli
+  // tanie odbicie lustrzane w płaszczyźnie y=0 (bez ponownego uploadu buforów)
+  const Mr=M.map((v,i)=>i>=4&&i<8?-v:v);
+  gl.uniformMatrix4fv(loc.m,false,new Float32Array(Mr));
+  gl.uniform1f(loc.dim,.26);
+  draw(ME,gl.LINES,false,true);                 // odbicie gór i fasad na podłodze
+  gl.uniform1f(loc.dim,.18);
+  draw(LB,gl.LINES,false,true);                 // odbicie fajerwerków i iskier na podłodze
   gl.disable(gl.DEPTH_TEST);
   gl.disableVertexAttribArray(loc.p);gl.disableVertexAttribArray(loc.c);gl.disableVertexAttribArray(loc.s);gl.disableVertexAttribArray(loc.sd);
 
