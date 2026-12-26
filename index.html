@@ -185,7 +185,7 @@ gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_
 const STR=9;
 function mkBuf(max){return{a:new Float32Array(max*STR),n:0,max,b:gl.createBuffer()};}
 const LB=mkBuf(70000),PB=mkBuf(25000);
-const GB=mkBuf(6000),MB=mkBuf(1800),ME=mkBuf(1800),SB=mkBuf(1200);
+const GB=mkBuf(6000),MB=mkBuf(4000),ME=mkBuf(4000),SB=mkBuf(1200);
 const MAXPS=Math.min(256,gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1]);
 const SMOKE=1; // intensywność dymu (0 = wyłączony)
 function pushV(B,x,y,z,r,g,b,a,s,sd){
@@ -515,6 +515,33 @@ function buildGrid(){ // kartezjańska siatka TRON + niskopoligonalne, ciemne g�
       }
       if(i>0)edge(A.inB,A.top);
       tri(A.top,B.top,B.outB);tri(A.top,B.outB,A.outB);
+    }
+  });
+  // fasady odległych budowli (monolity TRON w lukach horyzontu)
+  const bC=[.08,.85,1],bC2=[1,.52,.14];
+  const bZones=[[-1.12,4],[-.08,5],[.88,4],[1.82,4],[2.65,3],[3.52,5],[4.42,4],[5.35,4]];
+  bZones.forEach(([azBase,cnt],zi)=>{
+    for(let k=0;k<cnt;k++){
+      const az=azBase+(k-(cnt-1)/2)*.065+Math.sin(zi*4+k)*0.012;
+      const r=68+((zi*7+k*11)%19),w=2.4+((zi*3+k*5)%4)*.7,d=3.0,h=7.5+((zi*5+k*9)%11)*1.35;
+      const fw=[Math.sin(az),0,-Math.cos(az)],rt=[Math.cos(az),0,Math.sin(az)];
+      const pt=(s,f,y)=>[fw[0]*(r+f)+rt[0]*s,y,fw[2]*(r+f)+rt[2]*s];
+      const fL0=pt(-w,0,0),fR0=pt(w,0,0),fL1=pt(-w,0,h),fR1=pt(w,0,h);
+      const bL0=pt(-w,d,0),bR0=pt(w,d,0),bL1=pt(-w,d,h),bR1=pt(w,d,h);
+      tri(fL0,fR0,fR1);tri(fL0,fR1,fL1); // front
+      tri(bL0,fL0,fL1);tri(bL0,fL1,bL1); // lewy bok
+      tri(fR0,bR0,bR1);tri(fR0,bR1,fR1); // prawy bok
+      const lc=(zi+k)%5===0?bC2:bC,al=.45;
+      line(ME,fL0[0],0,fL0[2],fL1[0],h,fL1[2],lc,al*.4,al);
+      line(ME,fR0[0],0,fR0[2],fR1[0],h,fR1[2],lc,al*.4,al);
+      line(ME,fL1[0],h,fL1[2],fR1[0],h,fR1[2],lc,al); // krawędź dachu
+      // poziome pasy pięter i pionowy rdzeń świetlny na fasadzie
+      const floors=3+((zi+k)%4);
+      for(let f=1;f<floors;f++){
+        const y=h*(f/floors);
+        if(f%2===1||h>14)line(ME,fL0[0],y,fL0[2],fR0[0],y,fR0[2],lc,al*.48);
+      }
+      if((zi+k)%2===0){const m0=pt(0,-.05,h*.18),m1=pt(0,-.05,h*.92);line(ME,m0[0],m0[1],m0[2],m1[0],m1[1],m1[2],lc,al*.65);}
     }
   });
 }
