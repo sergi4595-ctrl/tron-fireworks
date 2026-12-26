@@ -107,15 +107,15 @@ const P=prog(`
 attribute vec3 p;attribute vec4 c;attribute float s;attribute float sd;
 uniform mat4 m;uniform float k;uniform float mx;varying vec4 v;varying float vS;
 void main(){gl_Position=m*vec4(p,1.);v=c;vS=sd;gl_PointSize=clamp(s*k/gl_Position.w,2.,mx);}`,
-`precision mediump float;varying vec4 v;varying float vS;uniform float pt;
+`precision mediump float;varying vec4 v;varying float vS;uniform float pt;uniform float dim;
 void main(){float a=1.;
  if(pt>1.5){ // dym: miękki, zaszumiony obłok
   vec2 q=gl_PointCoord-.5;float an=vS*6.283;q=mat2(cos(an),-sin(an),sin(an),cos(an))*q;
   float d=length(q)*2.;
   d+=.22*sin(q.x*9.+vS*40.)*sin(q.y*8.-vS*23.)+.12*sin(q.x*19.+vS*7.)*sin(q.y*17.+vS*13.);
-  float f=clamp(1.-d,0.,1.);gl_FragColor=vec4(v.rgb,v.a*f*f*(3.-2.*f));return;}
+  float f=clamp(1.-d,0.,1.);gl_FragColor=vec4(v.rgb,v.a*dim*f*f*(3.-2.*f));return;}
  if(pt>.5){float d=length(gl_PointCoord-.5)*2.;if(d>1.)discard;a=pow(1.-d,2.2)+.35*step(d,.25);}
- gl_FragColor=vec4(v.rgb*v.a*a,1.);}`);
+ gl_FragColor=vec4(v.rgb*v.a*dim*a,1.);}`);
 const F=prog(`attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`,
 `precision mediump float;uniform float a;void main(){gl_FragColor=vec4(0.,0.,0.,a);}`);
 
@@ -137,7 +137,8 @@ void main(){
  // gradient: jasny turkus przy horyzoncie -> głęboki, ciemny turkus w zenicie
  vec3 hor=vec3(.02,.30,.33),mid=vec3(.01,.14,.17),top=vec3(0.,.035,.06);
  float y=dr.y;float e=clamp(y,0.,1.);
- vec3 col=mix(hor,mid,smoothstep(0.,.35,e));col=mix(col,top,smoothstep(.25,.95,e));col=mix(col,vec3(.004,.035,.045),smoothstep(0.,-.3,y));
+ vec3 flr=vec3(.004,.025,.035)+fl*(.18*exp(y*7.));
+vec3 col=mix(hor,mid,smoothstep(0.,.35,e));col=mix(col,top,smoothstep(.25,.95,e));col=mix(col,flr,smoothstep(0.,-.22,y));
  col+=fl*.12;
  // chmury (dwuwarstwowe fbm z przesuwaniem)
  vec2 q=dr.xz/(e+.35)*1.9+vec2(t*.012,0.);
@@ -175,7 +176,7 @@ function mkFBO(){ // bufor smug (fajerwerki) renderowany osobno, potem dodawany 
   gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
 }
-const loc={sd:gl.getAttribLocation(P,"sd"),mx:gl.getUniformLocation(P,"mx"),p:gl.getAttribLocation(P,"p"),c:gl.getAttribLocation(P,"c"),s:gl.getAttribLocation(P,"s"),
+const loc={dim:gl.getUniformLocation(P,"dim"),sd:gl.getAttribLocation(P,"sd"),mx:gl.getUniformLocation(P,"mx"),p:gl.getAttribLocation(P,"p"),c:gl.getAttribLocation(P,"c"),s:gl.getAttribLocation(P,"s"),
   m:gl.getUniformLocation(P,"m"),k:gl.getUniformLocation(P,"k"),pt:gl.getUniformLocation(P,"pt")};
 const fLoc={p:gl.getAttribLocation(F,"p"),a:gl.getUniformLocation(F,"a")};
 const quad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,quad);
@@ -195,10 +196,10 @@ function pushV(B,x,y,z,r,g,b,a,s,sd){
 function line(B,x1,y1,z1,x2,y2,z2,col,a1,a2){
   pushV(B,x1,y1,z1,col[0],col[1],col[2],a1,0);pushV(B,x2,y2,z2,col[0],col[1],col[2],a2===undefined?a1:a2,0);
 }
-function draw(B,mode,isPt){
+function draw(B,mode,isPt,noUp){
   if(!B.n)return;
   gl.bindBuffer(gl.ARRAY_BUFFER,B.b);
-  gl.bufferData(gl.ARRAY_BUFFER,B.a.subarray(0,B.n*STR),gl.DYNAMIC_DRAW);
+  if(!noUp)gl.bufferData(gl.ARRAY_BUFFER,B.a.subarray(0,B.n*STR),gl.DYNAMIC_DRAW);
   gl.uniform1f(loc.pt,+isPt);
   gl.enableVertexAttribArray(loc.p);gl.enableVertexAttribArray(loc.c);gl.enableVertexAttribArray(loc.s);gl.enableVertexAttribArray(loc.sd);
   gl.vertexAttribPointer(loc.sd,1,gl.FLOAT,false,STR*4,32);
@@ -635,6 +636,7 @@ function render(time){
   gl.uniformMatrix4fv(loc.m,false,new Float32Array(M));
   gl.uniform1f(loc.k,canvas.height/(2*Math.tan(fov/2)));
   gl.uniform1f(loc.mx,MAXPS);
+  gl.uniform1f(loc.dim,1);
   draw(SB,gl.POINTS,2); // dym - zwykłe mieszanie alfa, pod światłem fajerwerków
   gl.blendFunc(gl.ONE,gl.ONE);
   draw(LB,gl.LINES,false);
@@ -656,6 +658,7 @@ function render(time){
   gl.uniformMatrix4fv(loc.m,false,new Float32Array(M));
   gl.uniform1f(loc.k,canvas.height/(2*Math.tan(fov/2)));
   gl.uniform1f(loc.mx,MAXPS);
+  gl.uniform1f(loc.dim,1);
   gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT);
   draw(MB,gl.TRIANGLES,false);                  // pełne ciemne bryły gór
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
