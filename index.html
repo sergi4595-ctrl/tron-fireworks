@@ -72,10 +72,31 @@ const canvas=$("c");
 const gl=canvas.getContext("webgl",{antialias:true,alpha:false,preserveDrawingBuffer:true})||canvas.getContext("experimental-webgl",{preserveDrawingBuffer:true});
 if(!gl){$("fallback").style.display="flex";return;}
 
-/* ---------- parametry z linku: ?to=Ania ---------- */
+/* ---------- parametry z linku: ?to=Ania&lang=en ---------- */
 const params=new URLSearchParams(location.search);
+const LANG=((params.get("lang")||navigator.language||"pl").toLowerCase().startsWith("pl"))?"pl":"en";
+const TR={
+  pl:{doc:"Sylwester 2027 · Neon Fireworks",h1:"Szczęśliwego<br>Nowego Roku",for:"dla: ",now:"to już teraz!",mid:"do północy  ",
+    ph:"imię znajomego",share:"Wyślij dalej",go:"Wejdź w sferę 360°",look:"Unieś telefon ku niebu<br>i obracaj się dookoła",
+    fb:"Twoja przeglądarka nie obsługuje WebGL 😢<br>Spróbuj otworzyć link w Chrome lub Safari.",
+    ht:"dotknij · odpal fajerwerk",hd:"przeciągnij – rozejrzyj się · kliknij – odpal",
+    sOn:"Dźwięk: wł.",sOff:"Dźwięk: wył.",gOn:"360°: wł.",gOff:"360°: wył.",
+    noGy:"Brak czujników ruchu – przeciągnij ekran, aby się rozejrzeć",noPerm:"Brak zgody na czujniki ruchu",
+    shT:"Szczęśliwego Nowego Roku! 🎆",shB:"odpal ze mną fajerwerki! 🎆",copied:"Link skopiowany!"},
+  en:{doc:"New Year's Eve 2027 · Neon Fireworks",h1:"Happy<br>New Year",for:"for: ",now:"it's happening now!",mid:"midnight in  ",
+    ph:"friend's name",share:"Send onward",go:"Enter 360° Sphere",look:"Lift your phone to the sky<br>and look around 360°",
+    fb:"Your browser does not support WebGL 😢<br>Try opening the link in Chrome or Safari.",
+    ht:"tap · launch firework",hd:"drag to look · click to launch",
+    sOn:"Sound: on",sOff:"Sound: off",gOn:"360°: on",gOff:"360°: off",
+    noGy:"No motion sensors – drag to look around",noPerm:"Motion sensor permission denied",
+    shT:"Happy New Year! 🎆",shB:"launch fireworks with me! 🎆",copied:"Link copied!"}
+}[LANG];
+document.documentElement.lang=LANG;document.title=TR.doc;
+$("title").innerHTML=TR.h1;$("name").placeholder=TR.ph;$("share").textContent=TR.share;
+$("go").textContent=TR.go;$("look").innerHTML='<div class="ph"></div>'+TR.look;$("fallback").innerHTML=TR.fb;
+$("gy").textContent=TR.gOff;$("snd").textContent=TR.sOff;
 const NAME=(params.get("to")||"").slice(0,24);
-if(NAME){$("to").textContent="dla: "+NAME;$("name").value=NAME;}
+if(NAME){$("to").textContent=TR.for+NAME;$("name").value=NAME;}
 
 /* ---------- odliczanie ---------- */
 const now0=new Date();
@@ -89,10 +110,10 @@ function greet(ms){const g=$("greet");g.classList.remove("off");clearTimeout(gre
 greet(7000);
 function tickCount(){
   const d=target-Date.now();
-  if(d<=0){if(!celebrating)greet(12000);celebrating=true;$("count").textContent="to już teraz!";return;}
+  if(d<=0){if(!celebrating)greet(12000);celebrating=true;$("count").textContent=TR.now;return;}
   celebrating=false;
   const s=Math.floor(d/1000),dd=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),ss=s%60;
-  $("count").textContent="do północy  "+(dd>0?dd+"d ":"")+pad(h)+":"+pad(m)+":"+pad(ss);
+  $("count").textContent=TR.mid+(dd>0?dd+"d ":"")+pad(h)+":"+pad(m)+":"+pad(ss);
   $("year").textContent=YEAR;
 }
 tickCount();setInterval(tickCount,250);
@@ -715,7 +736,7 @@ function initSound(on){
     }catch(_){}
   }
   if(AC.state==="suspended")AC.resume();
-  soundOn=on;snd.textContent="Dźwięk: "+(on?"wł.":"wył.");
+  soundOn=on;$("snd").textContent=on?TR.sOn:TR.sOff;
 }
 // wyjście przestrzenne: panorama, głośność, tłumienie wysokich tonów i lekki pogłos zależne od odległości
 function spatialOut(x,z,minDist){
@@ -837,19 +858,19 @@ async function enableGyro(){
     if(typeof DeviceOrientationEvent!=="undefined"&&typeof DeviceOrientationEvent.requestPermission==="function"){
       if(await DeviceOrientationEvent.requestPermission()!=="granted")throw 0; // iOS: zgoda użytkownika
     }
-    G.a0=null;G.ok=false;addEventListener("deviceorientation",onOri,true);gyroOn=true;$("gy").textContent="360°: wł.";
-    setTimeout(()=>{if(!G.ok){gyroOn=false;$("gy").textContent="360°: wył.";toast("Brak czujników ruchu – przeciągnij ekran, aby się rozejrzeć");}},1800);
+    G.a0=null;G.ok=false;addEventListener("deviceorientation",onOri,true);gyroOn=true;$("gy").textContent=TR.gOn;
+    setTimeout(()=>{if(!G.ok){gyroOn=false;$("gy").textContent=TR.gOff;toast(TR.noGy);}},1800);
     showLook();
-  }catch(_){toast("Brak zgody na czujniki ruchu");}
+  }catch(_){toast(TR.noPerm);}
 }
 function disableGyro(){
   yaw=camYaw;pitch=Math.asin(Math.max(-1,Math.min(1,camF[1])));
-  gyroOn=false;G.ok=false;removeEventListener("deviceorientation",onOri,true);$("gy").textContent="360°: wył.";
+  gyroOn=false;G.ok=false;removeEventListener("deviceorientation",onOri,true);$("gy").textContent=TR.gOff;
 }
 $("gy").addEventListener("click",ev=>{ev.stopPropagation();gyroOn?disableGyro():enableGyro();});
 $("go").addEventListener("click",()=>{soundAsked=true;initSound(true);enableGyro();$("enter").style.display="none";});
 if(touchy)$("enter").style.display="flex";
-$("hint").textContent=touchy?"dotknij · odpal fajerwerk":"przeciągnij – rozejrzyj się · kliknij – odpal";
+$("hint").textContent=touchy?TR.ht:TR.hd;
 
 /* ---------- interakcja ---------- */
 function fireAt(cx,cy){ // strzał w kierunku dotkniętego punktu sfery
@@ -890,13 +911,13 @@ function salvo(n){for(let i=0;i<n;i++)setTimeout(autoLaunch,i*180);}
 function toast(t){const o=$("toast");o.textContent=t;o.style.opacity=1;setTimeout(()=>o.style.opacity=0,1800);}
 $("share").addEventListener("click",async()=>{
   const n=$("name").value.trim();
-  const u=new URL(location.href);u.search="";if(n)u.searchParams.set("to",n);
-  const data={title:"Szczęśliwego Nowego Roku! 🎆",text:(n?n+", ":"")+"odpal ze mną fajerwerki! 🎆",url:u.toString()};
+  const u=new URL(location.href);u.search="";if(n)u.searchParams.set("to",n);if(params.get("lang"))u.searchParams.set("lang",LANG);
+  const data={title:TR.shT,text:(n?n+", ":"")+TR.shB,url:u.toString()};
   try{
     if(navigator.share){await navigator.share(data);}
-    else{await navigator.clipboard.writeText(u.toString());toast("Link skopiowany!");}
+    else{await navigator.clipboard.writeText(u.toString());toast(TR.copied);}
   }catch(_){}
-  if(n){history.replaceState(null,"",u);$("to").textContent="dla: "+n;}
+  if(n){history.replaceState(null,"",u);$("to").textContent=TR.for+n;}
 });
 
 /* ---------- rozmiar i pętla ---------- */
