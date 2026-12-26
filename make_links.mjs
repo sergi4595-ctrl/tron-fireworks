@@ -3,7 +3,7 @@ import fs from "node:fs";
 
 const args = process.argv.slice(2);
 let base = "https://sergi4595-ctrl.github.io/tron-fireworks/";
-let file = "", out = "", fmt = "text";
+let file = "", out = "", fmt = "text", lang = "pl";
 const rawNames = [];
 
 for (let i = 0; i < args.length; i++) {
@@ -11,10 +11,11 @@ for (let i = 0; i < args.length; i++) {
   if (a === "--base" && args[i + 1]) base = args[++i];
   else if (a === "--file" && args[i + 1]) file = args[++i];
   else if (a === "--out" && args[i + 1]) out = args[++i];
+  else if (a === "--lang" && args[i + 1]) lang = args[++i].toLowerCase().startsWith("en") ? "en" : "pl";
   else if (a === "--json") fmt = "json";
   else if (a === "--csv") fmt = "csv";
   else if (a === "--help" || a === "-h") {
-    console.log("Użycie: node make_links.mjs [Imie1 Imie2 ...] [--file names.txt] [--json|--csv] [--out plik] [--base url]");
+    console.log("Usage / Użycie: node make_links.mjs [Name1 Name2 ...] [--file names.txt] [--lang pl|en] [--json|--csv] [--out file] [--base url]");
     process.exit(0);
   } else rawNames.push(a);
 }
@@ -32,8 +33,10 @@ if (!names.length) {
 const items = names.map(name => {
   const u = new URL(base);
   u.searchParams.set("to", name);
+  if (lang === "en") u.searchParams.set("lang", "en");
   const url = u.toString();
-  return { name, url, message: `${name}, odpal ze mną fajerwerki! 🎆 ${url}` };
+  const msg = lang === "en" ? `${name}, launch fireworks with me! 🎆 ${url}` : `${name}, odpal ze mną fajerwerki! 🎆 ${url}`;
+  return { name, url, message: msg };
 });
 
 const q = s => `"${String(s).replace(/"/g, '""')}"`;
