@@ -460,21 +460,21 @@ function buildGrid(){ // radialna siatka + wektorowe wzgórza 360° w tle
   for(let r=6;r<RMAX;r+=r<30?6:10){const al=.32*Math.pow(1-r/RMAX,1.3),M=96;
     for(let i=0;i<M;i++){const a1=i/M*6.2832,a2=(i+1)/M*6.2832;
       line(GB,Math.sin(a1)*r,0,Math.cos(a1)*r,Math.sin(a2)*r,0,Math.cos(a2)*r,c,al);}}
-  // dwie warstwy wektorowych wzgórz dookoła widza (okresowe w 2*PI)
-  const h1=a=>Math.max(0,3.2+2.4*Math.sin(3*a+.4)+1.6*Math.cos(7*a-1.1)+1.1*Math.sin(13*a+.7)+.5*Math.cos(23*a));
-  const h2=a=>Math.max(0,5.5+4.4*Math.sin(2*a+1.7)+2.8*Math.cos(5*a+.3)+1.7*Math.sin(11*a-2)+.9*Math.cos(19*a));
+  // dwie warstwy wektorowych wzgórz dookoła widza (wyraźne nad horyzontem, okresowe w 2*PI)
+  const h1=a=>Math.max(1.2,6.2+3.6*Math.sin(3*a+.4)+2.3*Math.cos(7*a-1.1)+1.5*Math.sin(13*a+.7)+.7*Math.cos(23*a));
+  const h2=a=>Math.max(3.5,11.5+6.2*Math.sin(2*a+1.7)+4.1*Math.cos(5*a+.3)+2.4*Math.sin(11*a-2)+1.2*Math.cos(19*a));
   const ridge=(N,rBase,rAmp,hf,col,alTop,mid)=>{
     for(let i=0;i<N;i++){
       const a1=i/N*6.2832,a2=(i+1)/N*6.2832;
       const r1=rBase+rAmp*Math.sin(5*a1+1),r2=rBase+rAmp*Math.sin(5*a2+1);
       const y1=hf(a1),y2=hf(a2),x1=Math.sin(a1)*r1,z1=Math.cos(a1)*r1,x2=Math.sin(a2)*r2,z2=Math.cos(a2)*r2;
       line(GB,x1,y1,z1,x2,y2,z2,col,alTop);
-      if(mid)line(GB,x1*.96,y1*.5,z1*.96,x2*.96,y2*.5,z2*.96,col,alTop*.55);
-      if(mid||i%2===0)line(GB,x1,y1,z1,x1*1.02,0,z1*1.02,col,alTop*.7,alTop*.12);
+      if(mid)line(GB,x1*.95,y1*.5,z1*.95,x2*.95,y2*.5,z2*.95,col,alTop*.55);
+      if(mid||i%2===0)line(GB,x1,y1,z1,x1*1.03,0,z1*1.03,col,alTop*.7,alTop*.16);
     }
   };
-  ridge(140,56,5,h1,[.06,.86,1],.24,true);     // bliższe wzgórza z siatką zboczy
-  ridge(160,84,7,h2,[.04,.55,.8],.16,false);   // dalsze szczyty w tle
+  ridge(140,48,5,h1,[.18,.95,1],.62,true);     // bliższe wzgórza z siatką zboczy
+  ridge(160,76,7,h2,[.32,.72,1],.42,false);    // dalsze szczyty w tle
 }
 buildGrid();
 
