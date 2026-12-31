@@ -964,7 +964,7 @@ function disableGyro(){
   gyroOn=false;G.ok=false;removeEventListener("deviceorientation",onOri,true);$("gy").textContent=TR.gOff;
 }
 $("gy").addEventListener("click",ev=>{ev.stopPropagation();gyroOn?disableGyro():enableGyro();});
-$("go").addEventListener("click",()=>{soundAsked=true;initSound(true);enableGyro();$("enter").style.display="none";});
+$("go").addEventListener("click",()=>{soundAsked=true;initSound(true);enableGyro();keepAwake();$("enter").style.display="none";});
 if(touchy)$("enter").style.display="flex";
 $("hint").textContent=touchy?TR.ht:TR.hd;
 
@@ -996,6 +996,7 @@ function autoLaunch(){ // trzy plany głębi (pierwszy plan, środek, daleki hor
 }
 canvas.addEventListener("pointerdown",e=>{
   if(!soundAsked){soundAsked=true;initSound(true);} // pierwsze dotknięcie włącza dźwięk (wymóg przeglądarek)
+  keepAwake();
   if(lookOn)hideLook();
   drag={px:e.clientX,py:e.clientY,moved:0};$("hint").style.display="none";});
 canvas.addEventListener("pointermove",e=>{
@@ -1018,6 +1019,15 @@ $("share").addEventListener("click",async()=>{
   }catch(_){}
   if(n){history.replaceState(null,"",u);$("to").textContent=TR.for+n;}
 });
+
+/* ---------- blokada wygaszania ekranu (Screen Wake Lock API) ---------- */
+let wakeLock=null;
+async function keepAwake(){
+  if(!("wakeLock" in navigator)||wakeLock||document.visibilityState!=="visible")return;
+  try{wakeLock=await navigator.wakeLock.request("screen");wakeLock.addEventListener("release",()=>{wakeLock=null;});}catch(_){}
+}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")keepAwake();});
+keepAwake();
 
 /* ---------- rozmiar i pętla ---------- */
 function resize(){
