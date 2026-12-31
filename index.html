@@ -7,38 +7,37 @@
 <title>Sylwester 2027 · Neon Fireworks</title>
 <meta property="og:title" content="Szczęśliwego Nowego Roku! 🎆">
 <meta property="og:description" content="Geometryczne fajerwerki w WebGL – dotknij ekranu i odpal własne. Prześlij dalej!">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@300;500&family=Orbitron:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
   html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;
-    font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:#bff6ff}
+    font-family:"Exo 2","Segoe UI",system-ui,sans-serif;color:#bff6ff}
   canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
   #ui{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;align-items:center;
     justify-content:space-between;padding:env(safe-area-inset-top) 12px calc(env(safe-area-inset-bottom) + 14px);text-align:center}
-  h1{margin:4vh 0 0;font-weight:200;line-height:1.15;letter-spacing:.3em;font-size:clamp(24px,6.2vw,76px);text-transform:uppercase;
-    color:#eaffff;text-shadow:0 0 10px #19e3ff,0 0 30px #19e3ff,0 0 70px #19e3ff88;padding-left:.3em;animation:in 2.5s ease-out both}
-  #year{font-weight:100;letter-spacing:.4em;padding-left:.4em;font-size:clamp(28px,7.5vw,96px);color:#ffd9a8;
-    text-shadow:0 0 12px #ff8a1e,0 0 40px #ff8a1e99;animation:in 3.5s ease-out both}
-  #greet{transition:opacity 2.5s ease-in}#greet.off{opacity:0}
-  @keyframes in{from{opacity:0;letter-spacing:.6em;filter:blur(8px)}to{opacity:1}}
-  #to{margin-top:10px;font-size:clamp(14px,2.4vw,22px);letter-spacing:.2em;color:#ff9a2e;text-shadow:0 0 10px #ff7a00aa;min-height:1.4em}
-  #count{margin-top:1vh;font-weight:200;font-size:clamp(16px,3.4vw,34px);letter-spacing:.18em;font-variant-numeric:tabular-nums;opacity:.85;
-    text-shadow:0 0 14px #19e3ff,0 0 40px #19e3ff66}
+  #hud{margin-top:2.2vh;display:flex;flex-direction:column;align-items:center;gap:4px}
+  #to{font-family:"Orbitron","Exo 2",sans-serif;font-weight:600;font-size:clamp(13px,2.4vw,20px);letter-spacing:.26em;text-transform:uppercase;
+    color:#ffb04d;text-shadow:0 0 12px #ff7a00cc,0 0 28px #ff7a0066;min-height:1.2em}
+  #count{font-family:"Orbitron","Exo 2",sans-serif;font-weight:400;font-size:clamp(15px,3vw,28px);letter-spacing:.22em;font-variant-numeric:tabular-nums;
+    opacity:.9;text-shadow:0 0 12px #19e3ff,0 0 32px #19e3ff88}
   #bottom{pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:10px}
-  #hint{font-size:12px;letter-spacing:.3em;text-transform:uppercase;opacity:.55;animation:p 2.4s infinite}
+  #hint{font-family:"Orbitron","Exo 2",sans-serif;font-size:11px;letter-spacing:.28em;text-transform:uppercase;opacity:.6;animation:p 2.4s infinite}
   @keyframes p{50%{opacity:.15}}
   .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-  input,button{font:inherit;font-size:14px;color:#bff6ff;background:#021218cc;border:1px solid #19e3ff;border-radius:2px;
+  input,button{font-family:"Exo 2",sans-serif;font-size:14px;color:#bff6ff;background:#021218cc;border:1px solid #19e3ff;border-radius:2px;
     padding:10px 14px;outline:none;box-shadow:0 0 10px #19e3ff55 inset,0 0 10px #19e3ff33}
-  input{width:min(46vw,200px);letter-spacing:.1em}
-  button{cursor:pointer;text-transform:uppercase;letter-spacing:.2em}
+  input{width:min(46vw,200px);letter-spacing:.08em}
+  button{font-family:"Orbitron","Exo 2",sans-serif;font-size:12px;cursor:pointer;text-transform:uppercase;letter-spacing:.18em}
   button.o{border-color:#ff8a1e;color:#ffc58a;box-shadow:0 0 10px #ff8a1e55 inset,0 0 10px #ff8a1e33}
   button:active{background:#19e3ff33}
-  #toast{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);opacity:0;transition:opacity .4s;pointer-events:none;
+  #toast{font-family:"Orbitron","Exo 2",sans-serif;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);opacity:0;transition:opacity .4s;pointer-events:none;
     font-size:14px;letter-spacing:.2em;text-transform:uppercase;text-shadow:0 0 10px #19e3ff}
   #fallback{display:none;position:fixed;inset:0;align-items:center;justify-content:center;text-align:center;padding:30px}
   #enter{position:fixed;inset:0;z-index:5;display:none;align-items:center;justify-content:center;background:#00141acc;backdrop-filter:blur(4px)}
-  #go{font-size:clamp(16px,4.6vw,24px);padding:18px 26px;animation:pulse 2s infinite}
+  #go{font-size:clamp(15px,4.2vw,22px);padding:18px 26px;animation:pulse 2s infinite}
   @keyframes pulse{50%{box-shadow:0 0 30px #ff8a1e,0 0 14px #ff8a1e55 inset}}
-  #look{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:none;text-align:center;pointer-events:none;
+  #look{font-family:"Orbitron","Exo 2",sans-serif;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:none;text-align:center;pointer-events:none;
     letter-spacing:.2em;text-transform:uppercase;font-size:clamp(12px,3.2vw,18px);text-shadow:0 0 12px #19e3ff;transition:opacity .35s ease-out;z-index:4}
   .ph{width:46px;height:82px;border:2px solid #bff6ff;border-radius:9px;margin:0 auto 18px;box-shadow:0 0 16px #19e3ff,0 0 10px #19e3ff55 inset;
     animation:up 2.4s ease-in-out infinite}
@@ -48,7 +47,7 @@
 <body>
 <canvas id="c"></canvas>
 <div id="ui">
-  <div><div id="greet"><h1 id="title">Szczęśliwego<br>Nowego Roku</h1><div id="year"></div><div id="to"></div></div><div id="count"></div></div>
+  <div id="hud"><div id="to"></div><div id="count"></div></div>
   <div id="bottom">
     <div id="hint">dotknij ekranu · odpal fajerwerk</div>
     <div class="row">
@@ -76,14 +75,14 @@ if(!gl){$("fallback").style.display="flex";return;}
 const params=new URLSearchParams(location.search);
 const LANG=((params.get("lang")||navigator.language||"pl").toLowerCase().startsWith("pl"))?"pl":"en";
 const TR={
-  pl:{doc:"Sylwester 2027 · Neon Fireworks",h1:"Szczęśliwego<br>Nowego Roku",for:"dla: ",now:"to już teraz!",mid:"do północy  ",
+  pl:{doc:"Sylwester 2027 · Neon Fireworks",l1:"SZCZĘŚLIWEGO",l2:"NOWEGO ROKU",for:"dla: ",now:"to już teraz!",mid:"do północy  ",
     ph:"imię znajomego",share:"Wyślij dalej",go:"Wejdź w sferę 360°",look:"Unieś telefon ku niebu<br>i obracaj się dookoła",
     fb:"Twoja przeglądarka nie obsługuje WebGL 😢<br>Spróbuj otworzyć link w Chrome lub Safari.",
     ht:"dotknij · odpal fajerwerk",hd:"przeciągnij – rozejrzyj się · kliknij – odpal",
     sOn:"Dźwięk: wł.",sOff:"Dźwięk: wył.",gOn:"360°: wł.",gOff:"360°: wył.",
     noGy:"Brak czujników ruchu – przeciągnij ekran, aby się rozejrzeć",noPerm:"Brak zgody na czujniki ruchu",
     shT:"Szczęśliwego Nowego Roku! 🎆",shB:"odpal ze mną fajerwerki! 🎆",copied:"Link skopiowany!"},
-  en:{doc:"New Year's Eve 2027 · Neon Fireworks",h1:"Happy<br>New Year",for:"for: ",now:"it's happening now!",mid:"midnight in  ",
+  en:{doc:"New Year's Eve 2027 · Neon Fireworks",l1:"HAPPY",l2:"NEW YEAR",for:"for: ",now:"it's happening now!",mid:"midnight in  ",
     ph:"friend's name",share:"Send onward",go:"Enter 360° Sphere",look:"Lift your phone to the sky<br>and look around 360°",
     fb:"Your browser does not support WebGL 😢<br>Try opening the link in Chrome or Safari.",
     ht:"tap · launch firework",hd:"drag to look · click to launch",
@@ -92,7 +91,7 @@ const TR={
     shT:"Happy New Year! 🎆",shB:"launch fireworks with me! 🎆",copied:"Link copied!"}
 }[LANG];
 document.documentElement.lang=LANG;document.title=TR.doc;
-$("title").innerHTML=TR.h1;$("name").placeholder=TR.ph;$("share").textContent=TR.share;
+$("name").placeholder=TR.ph;$("share").textContent=TR.share;
 $("go").textContent=TR.go;$("look").innerHTML='<div class="ph"></div>'+TR.look;$("fallback").innerHTML=TR.fb;
 $("gy").textContent=TR.gOff;$("snd").textContent=TR.sOff;
 const NAME=(params.get("to")||"").slice(0,24);
@@ -102,19 +101,15 @@ if(NAME){$("to").textContent=TR.for+NAME;$("name").value=NAME;}
 const now0=new Date();
 let target=new Date(now0.getFullYear()+1,0,1,0,0,0);
 if(now0.getMonth()===0&&now0.getDate()===1&&now0.getHours()<1){target=new Date(now0.getFullYear(),0,1);}
-const YEAR=target.getFullYear();$("year").textContent=YEAR;
+const YEAR=target.getFullYear();
 const pad=n=>String(n).padStart(2,"0");
-let celebrating=false,greetT=0;
-// życzenia pokazują się tylko na początku (i o północy), potem znikają, zostaje samo odliczanie
-function greet(ms){const g=$("greet");g.classList.remove("off");clearTimeout(greetT);greetT=setTimeout(()=>g.classList.add("off"),ms);}
-greet(7000);
+let celebrating=false;
 function tickCount(){
   const d=target-Date.now();
-  if(d<=0){if(!celebrating)greet(12000);celebrating=true;$("count").textContent=TR.now;return;}
+  if(d<=0){celebrating=true;$("count").textContent=TR.now;return;}
   celebrating=false;
   const s=Math.floor(d/1000),dd=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),ss=s%60;
   $("count").textContent=TR.mid+(dd>0?dd+"d ":"")+pad(h)+":"+pad(m)+":"+pad(ss);
-  $("year").textContent=YEAR;
 }
 tickCount();setInterval(tickCount,250);
 
@@ -578,6 +573,90 @@ function buildGrid(){ // gęste środowisko TRON Outlands + panorama wieżowców
 }
 buildGrid();
 
+/* ---------- duży animowany neon 3D w przestrzeni ---------- */
+const NF={
+  A:[[[0,0],[.5,1.4],[1,0]],[[.22,.5],[.78,.5]]],
+  B:[[[0,0],[0,1.4],[.75,1.4],[.95,1.18],[.75,.72],[0,.72]],[[.75,.72],[1,.48],[1,.22],[.75,0],[0,0]]],
+  C:[[[1,1.2],[.75,1.4],[.25,1.4],[0,1.15],[0,.25],[.25,0],[.75,0],[1,.2]]],
+  D:[[[0,0],[0,1.4],[.7,1.4],[1,1.1],[1,.3],[.7,0],[0,0]]],
+  E:[[[1,1.4],[0,1.4],[0,0],[1,0]],[[0,.72],[.75,.72]]],
+  F:[[[1,1.4],[0,1.4],[0,0]],[[0,.72],[.75,.72]]],
+  G:[[[1,1.2],[.75,1.4],[.25,1.4],[0,1.15],[0,.25],[.25,0],[.8,0],[1,.25],[1,.65],[.55,.65]]],
+  H:[[[0,0],[0,1.4]],[[1,0],[1,1.4]],[[0,.72],[1,.72]]],
+  I:[[[.2,1.4],[.8,1.4]],[[.5,1.4],[.5,0]],[[.2,0],[.8,0]]],
+  J:[[[.2,1.4],[.9,1.4]],[[.8,1.4],[.8,.25],[.55,0],[.2,0],[0,.25]]],
+  K:[[[0,0],[0,1.4]],[[1,1.4],[0,.7],[1,0]]],
+  L:[[[0,1.4],[0,0],[1,0]]],
+  M:[[[0,0],[0,1.4],[.5,.6],[1,1.4],[1,0]]],
+  N:[[[0,0],[0,1.4],[1,0],[1,1.4]]],
+  O:[[[.25,0],[.75,0],[1,.25],[1,1.15],[.75,1.4],[.25,1.4],[0,1.15],[0,.25],[.25,0]]],
+  P:[[[0,0],[0,1.4],[.75,1.4],[1,1.15],[1,.9],[.75,.68],[0,.68]]],
+  R:[[[0,0],[0,1.4],[.75,1.4],[1,1.15],[1,.9],[.75,.68],[0,.68]],[[.5,.68],[1,0]]],
+  S:[[[1,1.2],[.75,1.4],[.25,1.4],[0,1.15],[.1,.82],[.9,.58],[1,.25],[.75,0],[.25,0],[0,.2]]],
+  T:[[[0,1.4],[1,1.4]],[[.5,1.4],[.5,0]]],
+  U:[[[0,1.4],[0,.25],[.25,0],[.75,0],[1,.25],[1,1.4]]],
+  V:[[[0,1.4],[.5,0],[1,1.4]]],
+  W:[[[0,1.4],[.22,0],[.5,.75],[.78,0],[1,1.4]]],
+  X:[[[0,1.4],[1,0]],[[1,1.4],[0,0]]],
+  Y:[[[0,1.4],[.5,.7],[1,1.4]],[[.5,.7],[.5,0]]],
+  Z:[[[0,1.4],[1,1.4],[0,0],[1,0]]],
+  Ą:[[[0,0],[.5,1.4],[1,0]],[[.22,.5],[.78,.5]],[[.85,0],[.95,-.22],[.7,-.32]]],
+  Ć:[[[1,1.2],[.75,1.4],[.25,1.4],[0,1.15],[0,.25],[.25,0],[.75,0],[1,.2]],[[.4,1.58],[.72,1.82]]],
+  Ę:[[[1,1.4],[0,1.4],[0,0],[1,0]],[[0,.72],[.75,.72]],[[.75,0],[.85,-.22],[.6,-.32]]],
+  Ł:[[[0,1.4],[0,0],[1,0]],[[-.15,.55],[.45,.92]]],
+  Ń:[[[0,0],[0,1.4],[1,0],[1,1.4]],[[.4,1.58],[.72,1.82]]],
+  Ó:[[[.25,0],[.75,0],[1,.25],[1,1.15],[.75,1.4],[.25,1.4],[0,1.15],[0,.25],[.25,0]],[[.4,1.58],[.72,1.82]]],
+  Ś:[[[1,1.2],[.75,1.4],[.25,1.4],[0,1.15],[.1,.82],[.9,.58],[1,.25],[.75,0],[.25,0],[0,.2]],[[.4,1.58],[.72,1.82]]],
+  Ź:[[[0,1.4],[1,1.4],[0,0],[1,0]],[[.4,1.58],[.72,1.82]]],
+  Ż:[[[0,1.4],[1,1.4],[0,0],[1,0]],[[.45,1.62],[.55,1.72]]],
+  "0":[[[.25,0],[.75,0],[1,.25],[1,1.15],[.75,1.4],[.25,1.4],[0,1.15],[0,.25],[.25,0]],[[.18,.22],[.82,1.18]]],
+  "1":[[[.25,1.1],[.55,1.4],[.55,0]],[[.2,0],[.85,0]]],
+  "2":[[[0,1.15],[.25,1.4],[.75,1.4],[1,1.15],[1,.85],[0,0],[1,0]]],
+  "3":[[[0,1.2],[.25,1.4],[.75,1.4],[1,1.15],[.75,.72],[.35,.72]],[[.75,.72],[1,.45],[1,.2],[.75,0],[.25,0],[0,.2]]],
+  "4":[[[0,1.4],[0,.6],[1,.6]],[[.8,1.4],[.8,0]]],
+  "5":[[[1,1.4],[0,1.4],[0,.8],[.75,.8],[1,.55],[1,.25],[.75,0],[.25,0],[0,.2]]],
+  "6":[[[.85,1.3],[.35,1.4],[0,1.1],[0,.25],[.25,0],[.75,0],[1,.25],[1,.55],[.75,.78],[0,.78]]],
+  "7":[[[0,1.4],[1,1.4],[.35,0]]],
+  "8":[[[.25,.72],[.75,.72],[1,1.05],[.75,1.4],[.25,1.4],[0,1.05],[.25,.72],[0,.35],[.25,0],[.75,0],[1,.35],[.75,.72]]],
+  "9":[[[1,.68],[.25,.68],[0,.95],[0,1.15],[.25,1.4],[.75,1.4],[1,1.15],[1,.25],[.65,0],[.15,.08]]],
+  "!":[[[.5,1.4],[.5,.42]],[[.5,.12],[.5,0]]]
+};
+function drawNeon3D(t){
+  const rows=[
+    {txt:TR.l1,y:12.6,cw:1.3,ch:1.75,gap:.5,R:26,col:[.14,.94,1],core:[.85,1,1]},
+    {txt:TR.l2,y:9.7,cw:1.3,ch:1.75,gap:.5,R:26,col:[.14,.94,1],core:[.85,1,1]},
+    {txt:String(YEAR),y:6.8,cw:1.5,ch:1.95,gap:.65,R:25.5,col:[1,.54,.12],core:[1,.92,.72]}
+  ];
+  const floatY=Math.sin(t*1.1)*.28;
+  let idx=0;
+  for(const row of rows){
+    const s=row.txt,n=s.length,step=row.cw+row.gap,total=n*step-row.gap;
+    for(let ci=0;ci<n;ci++,idx++){
+      const ch=s[ci],glf=NF[ch];if(!glf)continue;
+      const ig=Math.max(0,Math.min(1,(t-idx*.07)*2.2));if(ig<=0)continue;
+      // zapłon rurki + subtelne drganie i fala świetlna po literach
+      const flk=ig<1?(.35+.65*Math.abs(Math.sin(t*58+idx*7))):(.84+.16*Math.sin(t*2.8-idx*.45))*(Math.sin(t*13+idx*19)>.985?.45:1);
+      const al=ig*flk;
+      const x0=(ci*step-total/2),arc=(x)=>x/row.R;
+      const pt=(lx,ly,dr)=>{
+        const az=arc(x0+lx*row.cw),rr=row.R-dr;
+        return[Math.sin(az)*rr,row.y+floatY+ly*row.ch,-Math.cos(az)*rr];
+      };
+      for(const poly of glf){
+        for(let i=0;i<poly.length-1;i++){
+          const A=pt(poly[i][0],poly[i][1],0),B=pt(poly[i+1][0],poly[i+1][1],0);
+          const A2=pt(poly[i][0],poly[i][1],.06),B2=pt(poly[i+1][0],poly[i+1][1],.06);
+          line(LB,A[0],A[1],A[2],B[0],B[1],B[2],row.col,al*.92);
+          line(LB,A2[0],A2[1],A2[2],B2[0],B2[1],B2[2],row.core,al*.75);
+        }
+      }
+      if(ig>0&&ig<.95&&Math.random()<.35){ // iskra przy rozgrzewaniu litery
+        const P0=pt(.5,.7,0);pushV(PB,P0[0],P0[1],P0[2],1,1,1,.9,.45);
+      }
+    }
+  }
+}
+
 function fsq(lp){gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.enableVertexAttribArray(lp);gl.vertexAttribPointer(lp,2,gl.FLOAT,false,0,0);
   gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.disableVertexAttribArray(lp);}
 function render(time){
@@ -645,6 +724,7 @@ function render(time){
     }
     pushV(SB,s.x,s.y,s.z,Math.min(1,lr),Math.min(1,lg),Math.min(1,lb),alpha,s.s*(1+2.1*u),s.sd);
   }
+  drawNeon3D(bt);
 
   // kamera
   const asp=canvas.width/canvas.height;
