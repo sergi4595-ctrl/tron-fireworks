@@ -17,8 +17,8 @@
   #ui{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;align-items:center;
     justify-content:space-between;padding:env(safe-area-inset-top) 12px calc(env(safe-area-inset-bottom) + 14px);text-align:center}
   #hud{margin-top:2.2vh;display:flex;flex-direction:column;align-items:center;gap:4px}
-  #to{font-family:"Orbitron","Exo 2",sans-serif;font-weight:600;font-size:clamp(13px,2.4vw,20px);letter-spacing:.26em;text-transform:uppercase;
-    color:#ffb04d;text-shadow:0 0 12px #ff7a00cc,0 0 28px #ff7a0066;min-height:1.2em}
+  #to{font-family:"Orbitron","Exo 2",sans-serif;font-weight:700;font-size:clamp(19px,4.2vw,34px);letter-spacing:.24em;text-transform:uppercase;
+    color:#ffb85c;text-shadow:0 0 14px #ff7a00dd,0 0 34px #ff7a0088;min-height:1.2em}
   #count{font-family:"Orbitron","Exo 2",sans-serif;font-weight:400;font-size:clamp(15px,3vw,28px);letter-spacing:.22em;font-variant-numeric:tabular-nums;
     opacity:.9;text-shadow:0 0 12px #19e3ff,0 0 32px #19e3ff88}
   #bottom{pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:10px}
@@ -34,7 +34,7 @@
   #toast{font-family:"Orbitron","Exo 2",sans-serif;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);opacity:0;transition:opacity .4s;pointer-events:none;
     font-size:14px;letter-spacing:.2em;text-transform:uppercase;text-shadow:0 0 10px #19e3ff}
   #fallback{display:none;position:fixed;inset:0;align-items:center;justify-content:center;text-align:center;padding:30px}
-  #enter{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 92px);z-index:5;display:none;align-items:center;justify-content:center;pointer-events:none}
+  #enter{position:fixed;left:0;right:0;bottom:max(21vh,calc(env(safe-area-inset-bottom) + 155px));z-index:5;display:none;align-items:center;justify-content:center;pointer-events:none}
   #go{pointer-events:auto;font-size:clamp(14px,4vw,20px);padding:14px 22px;background:#02161ee6;animation:pulse 2s infinite}
   @keyframes pulse{50%{box-shadow:0 0 30px #ff8a1e,0 0 14px #ff8a1e55 inset}}
   #look{font-family:"Orbitron","Exo 2",sans-serif;position:fixed;left:50%;top:72%;transform:translate(-50%,-50%);display:none;text-align:center;pointer-events:none;
@@ -964,7 +964,8 @@ function disableGyro(){
   gyroOn=false;G.ok=false;removeEventListener("deviceorientation",onOri,true);$("gy").textContent=TR.gOff;
 }
 $("gy").addEventListener("click",ev=>{ev.stopPropagation();gyroOn?disableGyro():enableGyro();});
-$("go").addEventListener("click",()=>{soundAsked=true;initSound(true);enableGyro();keepAwake();$("enter").style.display="none";});
+let started=!touchy;
+$("go").addEventListener("click",()=>{soundAsked=true;initSound(true);enableGyro();keepAwake();$("enter").style.display="none";if(!started){started=true;salvo(3);}});
 if(touchy)$("enter").style.display="flex";
 $("hint").textContent=touchy?TR.ht:TR.hd;
 
@@ -1040,21 +1041,23 @@ addEventListener("resize",resize);resize();
 let last=performance.now(),acc=0,nextAuto=.3,clock=0;
 function frame(t){
   let dt=Math.min(.05,(t-last)/1000);last=t;clock+=dt;
-  acc+=dt;
-  if(acc>nextAuto){
-    acc=0;
-    const b=Math.min(1,dwellTime/18),rateScale=1-.48*b; // częstotliwość obniżona o 50%, po czasie w jednym punkcie narasta
-    if(celebrating)nextAuto=rnd(.28,.94)*rateScale;
-    else nextAuto=rnd(1.18,2.84)*rateScale;
-    autoLaunch();
+  if(started){
+    acc+=dt;
+    if(acc>nextAuto){
+      acc=0;
+      const b=Math.min(1,dwellTime/18),rateScale=1-.48*b; // częstotliwość obniżona o 50%, po czasie w jednym punkcie narasta
+      if(celebrating)nextAuto=rnd(.28,.94)*rateScale;
+      else nextAuto=rnd(1.18,2.84)*rateScale;
+      autoLaunch();
+    }
   }
   updateCam(dt);
   updateSim(dt);
   render(clock);
   requestAnimationFrame(frame);
 }
-// powitalna salwa
-salvo(3);
+// powitalna salwa (na telefonie startuje dopiero po kliknięciu "Wejdź w sferę 360°")
+if(started)salvo(3);
 requestAnimationFrame(frame);
 })();
 </script>
