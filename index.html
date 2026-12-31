@@ -104,21 +104,30 @@ $("gy").textContent=TR.gOff;$("snd").textContent=TR.sOff;$("hideui").textContent
 const NAME=(params.get("to")||"").slice(0,24);
 if(NAME){$("to").textContent=TR.for+NAME;$("name").value=NAME;}
 
-/* ---------- odliczanie ---------- */
+/* ---------- odliczanie (+ ?demo=1 dla szybkiego podglądu 10->1 i finału) ---------- */
 const now0=new Date();
 let target=new Date(now0.getFullYear()+1,0,1,0,0,0);
 if(now0.getMonth()===0&&now0.getDate()===1&&now0.getHours()<1){target=new Date(now0.getFullYear(),0,1);}
 const YEAR=target.getFullYear();
+if(params.get("demo")==="1")target=new Date(Date.now()+13000);
 const pad=n=>String(n).padStart(2,"0");
-let celebrating=false;
+let celebrating=false,lastCountSec=11;
 function tickCount(){
   const d=target-Date.now();
-  if(d<=0){celebrating=true;$("count").textContent=TR.now;return;}
+  if(d<=0){
+    if(!celebrating){celebrating=true;if(typeof started!=="undefined"&&started&&typeof finaleSalvo==="function")finaleSalvo();}
+    $("count").textContent=TR.now;return;
+  }
   celebrating=false;
+  const secs=Math.ceil(d/1000);
+  if(secs<=10&&secs>=1&&secs!==lastCountSec){
+    lastCountSec=secs;
+    if(typeof started!=="undefined"&&started&&typeof fireDigit==="function")fireDigit(secs);
+  }
   const s=Math.floor(d/1000),dd=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),ss=s%60;
   $("count").textContent=TR.mid+(dd>0?dd+"d ":"")+pad(h)+":"+pad(m)+":"+pad(ss);
 }
-tickCount();setInterval(tickCount,250);
+tickCount();setInterval(tickCount,200);
 
 /* ---------- shadery ---------- */
 function prog(vs,fs){
@@ -153,11 +162,11 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-uniform vec2 r;uniform float t;uniform vec3 fl,cf,cr,cu;uniform float th;uniform sampler2D pano;
+uniform vec2 r;uniform float t;uniform vec3 fl,cf,cr,cu;uniform float th;uniform sampler2D pano;uniform float oct;
 float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}
-float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return s;}
+float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){if(float(i)>=oct)break;s+=a*n(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return s;}
 vec3 skyAt(vec3 d0){
  vec3 hor=vec3(.02,.24,.27),mid=vec3(.01,.11,.14),top=vec3(0.,.03,.055);
  float y=abs(d0.y),e=clamp(y,0.,1.);
@@ -169,6 +178,10 @@ vec3 skyAt(vec3 d0){
  float d=fbm(q+w*1.1);
  float d2=fbm(q+w*1.1+vec2(.06,.09));
  float c=smoothstep(.46,.82,d)*smoothstep(.03,.2,y);
+ // subtelne migoczące gwiazdy w zenicie (widoczne w przerwach między chmurami)
+ vec2 sc2=floor(d0.xz/(e+.14)*95.);
+ float sh=h(sc2),star=step(.9955,sh)*smoothstep(.12,.38,y)*(1.-c*.85)*(.55+.45*sin(t*2.5+sh*60.));
+ col+=vec3(.65,.9,1.)*star*.55;
  float lit=clamp((d-d2)*5.+.55,0.,1.);
  vec3 cc=mix(vec3(.015,.10,.13),vec3(.11,.42,.46),lit)*(.55+.6*d);
  cc+=fl*(.5+d);
@@ -193,17 +206,19 @@ void main(){
  vec3 refl=sky*vec3(.72,.92,1.)*fres+vec3(.001,.008,.014)+fl*(.10*exp(dr.y*7.));
  gl_FragColor=vec4(mix(sky,refl,ice),1.);
 }`);
-const C=prog(VQ,`precision mediump float;uniform sampler2D tx;uniform vec2 r;
+const C=prog(VQ,`precision mediump float;uniform sampler2D tx;uniform vec2 r;uniform float blOn;
 vec3 bt(vec2 uv){vec3 c=texture2D(tx,uv).rgb;return max(c-.32,vec3(0.));} // próg bloomu: świecą tylko jasne rozbłyski i iskry
 void main(){
  vec2 uv=gl_FragCoord.xy/r,px=max(1.,min(r.x,r.y)/900.)/r;
  vec3 base=texture2D(tx,uv).rgb,bl=vec3(0.);
- float d1=4.5,d2=12.0;
- bl+=(bt(uv+vec2(d1,0.)*px)+bt(uv-vec2(d1,0.)*px)+bt(uv+vec2(0.,d1)*px)+bt(uv-vec2(0.,d1)*px))*.16;
- bl+=(bt(uv+vec2(d2,d2)*px)+bt(uv+vec2(-d2,d2)*px)+bt(uv+vec2(d2,-d2)*px)+bt(uv+vec2(-d2,-d2)*px))*.09;
+ if(blOn>.5){
+  float d1=4.5,d2=12.0;
+  bl+=(bt(uv+vec2(d1,0.)*px)+bt(uv-vec2(d1,0.)*px)+bt(uv+vec2(0.,d1)*px)+bt(uv-vec2(0.,d1)*px))*.16;
+  bl+=(bt(uv+vec2(d2,d2)*px)+bt(uv+vec2(-d2,d2)*px)+bt(uv+vec2(d2,-d2)*px)+bt(uv+vec2(-d2,-d2)*px))*.09;
+ }
  gl_FragColor=vec4(base+bl*.52,1.);
 }`);
-const sL={p:gl.getAttribLocation(S,"p"),r:gl.getUniformLocation(S,"r"),t:gl.getUniformLocation(S,"t"),fl:gl.getUniformLocation(S,"fl"),cf:gl.getUniformLocation(S,"cf"),cr:gl.getUniformLocation(S,"cr"),cu:gl.getUniformLocation(S,"cu"),th:gl.getUniformLocation(S,"th"),pano:gl.getUniformLocation(S,"pano")};
+const sL={p:gl.getAttribLocation(S,"p"),r:gl.getUniformLocation(S,"r"),t:gl.getUniformLocation(S,"t"),fl:gl.getUniformLocation(S,"fl"),cf:gl.getUniformLocation(S,"cf"),cr:gl.getUniformLocation(S,"cr"),cu:gl.getUniformLocation(S,"cu"),th:gl.getUniformLocation(S,"th"),pano:gl.getUniformLocation(S,"pano"),oct:gl.getUniformLocation(S,"oct")};
 /* ---------- 2D panorama bitmap (2048x512): odległe miasta TRON, mosty wiszące i pasma wzgórz ---------- */
 function mkPanoramaTex(){
   const W=2048,H=512,cv=document.createElement("canvas");cv.width=W;cv.height=H;
@@ -290,7 +305,7 @@ function mkPanoramaTex(){
   return tex;
 }
 const PANO_TEX=mkPanoramaTex();
-const cL={p:gl.getAttribLocation(C,"p"),tx:gl.getUniformLocation(C,"tx"),r:gl.getUniformLocation(C,"r")};
+const cL={p:gl.getAttribLocation(C,"p"),tx:gl.getUniformLocation(C,"tx"),r:gl.getUniformLocation(C,"r"),blOn:gl.getUniformLocation(C,"blOn")};
 let ftex=null,fbo=null;
 function mkFBO(){ // bufor smug (fajerwerki) renderowany osobno, potem dodawany do nieba
   if(ftex){gl.deleteTexture(ftex);gl.deleteFramebuffer(fbo);}
@@ -530,13 +545,13 @@ function explode(x,y,z,col,o){
   }
   const r0=Math.random();                          // ~30% platońskie, ~35% fraktale, reszta: pozostałe kształty
   const sh=o.shape||(r0<.3?pick(PLATONIC):r0<.65?pick(FRACTALS):pick(SHAPES));
-  const R=o.R||(sh.heavy?rnd(4,6.5):rnd(3.2,6))*Math.max(.95,Math.min(2.7,dd/20)),tilt1=rnd(0,6.28),tilt2=rnd(0,6.28);
+  const R=o.R||(sh.heavy?rnd(4,6.5):rnd(3.2,6))*Math.max(.95,Math.min(2.7,dd/20)),tilt1=o.flat?0:rnd(0,6.28),tilt2=o.flat?0:rnd(0,6.28);
   const V=sh.V.map(v=>rotX(rotY(v,tilt1),tilt2));
-  const col2=Math.random()<.6?pick(PALETTE):col;
-  bursts.push({x,y,z,V,E:sh.E,R,col,col2,t:0,life:o.life||rnd(3.4,4.6),spin:rnd(-1.2,1.2),
+  const col2=o.col2||(Math.random()<.6?pick(PALETTE):col);
+  bursts.push({x,y,z,V,E:sh.E,R,col,col2,t:0,life:o.life||rnd(3.4,4.6),spin:o.flat?0:rnd(-1.2,1.2),
     ed:sh.E.map(()=>rnd(.5,1)),vd:V.map(()=>rnd(.7,1)),fall:V.map(()=>rnd(.6,1.4)),dv:V.map(()=>{const d=norm([rnd(-1,1),rnd(-1,1),rnd(-1,1)]),s=rnd(.3,1.2);return[d[0]*s,d[1]*s,d[2]*s];}),wx:rnd(-.5,.5),wz:rnd(-.3,.3),
     inner:!sh.heavy&&Math.random()<.6,gain:sh.gain||1,
-    seed:(!depth&&(o.elab?Math.random()<.7:Math.random()<.35)),done:false});   // seed = wybuch rekurencyjny
+    seed:(!depth&&!o.noSeed&&(o.elab?Math.random()<.7:Math.random()<.35)),done:false});   // seed = wybuch rekurencyjny
   // iskry lecące z wierzchołków (maks. ~45 źródeł)
   const stride=Math.max(1,Math.ceil(V.length/45));
   for(let vi=0;vi<V.length;vi+=stride){
@@ -580,15 +595,16 @@ function updateSim(dt){
     const s=sparks[i];s.t+=dt;if(s.t>s.life){sparks[i]=sparks[sparks.length-1];sparks.pop();continue;}
     s.vx*=drag;s.vy=s.vy*drag-3.2*(s.gm||1)*dt;s.vz*=drag;s.x+=s.vx*dt;s.y+=s.vy*dt;s.z+=s.vz*dt;
   }
-  if(sparks.length>9000)sparks.splice(0,sparks.length-9000);
+  if(sparks.length>Q[qLevel].spark)sparks.splice(0,sparks.length-Q[qLevel].spark);
   const sd=Math.exp(-.7*dt);
   for(let i=smoke.length-1;i>=0;i--){
     const s=smoke[i];s.t+=dt;if(s.t>s.life){smoke.splice(i,1);continue;}
     s.vx=s.vx*sd+.12*dt;s.vy=s.vy*sd+.03*dt;s.vz*=sd;s.x+=s.vx*dt;s.y+=s.vy*dt;s.z+=s.vz*dt;
   }
-  if(smoke.length>800)smoke.splice(0,smoke.length-800);
+  if(smoke.length>Q[qLevel].smoke)smoke.splice(0,smoke.length-Q[qLevel].smoke);
 }
 
+const beacons=[];
 function groundY(x,z){ // lekkie nierówności terenu poza płaską taflą lodu przy widzu (r > 18m)
   const r=Math.hypot(x,z);if(r<=18)return 0;
   const m=Math.min(1,(r-18)/26);
@@ -679,7 +695,10 @@ function buildGrid(){ // gęste środowisko TRON Outlands + lekkie nierówności
       const far=k%2===1,r=(far?96:72)+((zi*7+k*11)%18),w=2.1+((zi*3+k*5)%4)*.6,h=(far?15:8)+((zi*5+k*9)%11)*1.45;
       const lc=(zi+k)%5===0?bC2:bC,al=far?.36:.48;
       box(az,r,w,3.2,0,h,lc,al,k%2===0);
-      if(h>15)box(az,r+.4,w*.56,2.2,h,h+4.2,lc,al*.9,true); // piętrowa korona wieżowca
+      if(h>15){
+        box(az,r+.4,w*.56,2.2,h,h+4.2,lc,al*.9,true); // piętrowa korona wieżowca
+        beacons.push([Math.sin(az)*(r+.4),h+4.4,-Math.cos(az)*(r+.4),zi*1.7+k*2.3,(zi+k)%3===0]);
+      }
     }
   });
 }
@@ -773,6 +792,52 @@ function drawNeon3D(t){
   }
 }
 
+// fajerwerk tworzący cyfrę odliczania (10..1) dokładnie nad neonowym napisem 3D
+function fireDigit(num){
+  const str=String(num),V=[],E=[],cw=.78,gap=.26,step=cw+gap,tot=str.length*step-gap;
+  for(let ci=0;ci<str.length;ci++){
+    const glf=NF[str[ci]];if(!glf)continue;
+    const ox=ci*step-tot/2;
+    for(const poly of glf){
+      for(let i=0;i<poly.length-1;i++){
+        const a=poly[i],b=poly[i+1];
+        for(let s=0;s<2;s++){ // gęstsze wierzchołki = wyraźniejsza cyfra z iskrzeniem
+          const u0=s/2,u1=(s+1)/2;
+          const idx=V.length;
+          V.push([ox+(a[0]+(b[0]-a[0])*u0)*cw,(a[1]+(b[1]-a[1])*u0-.7)*.85,0]);
+          V.push([ox+(a[0]+(b[0]-a[0])*u1)*cw,(a[1]+(b[1]-a[1])*u1-.7)*.85,0]);
+          E.push([idx,idx+1]);
+        }
+      }
+    }
+  }
+  const port=canvas.width<canvas.height,R0=port?41:32,y0=port?24.8:22.4;
+  const col=num<=3?[1,.52,.12]:[.16,.96,1],col2=[1,.9,.55];
+  explode(0,y0,-R0,col,{shape:{V,E,heavy:true,gain:1.35},R:5.4,life:2.3,col2,flat:true,noSeed:true});
+}
+function finaleSalvo(){ // wielki finał o północy: fala 12 fajerwerków
+  for(let i=0;i<12;i++)setTimeout(autoLaunch,i*210);
+}
+// życie w oddali: światła pojazdów na dalekich mostach i pulsujące światła na szczytach wieżowców
+function drawDistantLife(t){
+  for(const [bx,by,bz,ph,isC] of beacons){
+    const p=.25+.75*Math.pow(.5+.5*Math.sin(t*2.1+ph),4);
+    pushV(PB,bx,by,bz,isC?.15:1,isC?.95:.22,isC?1:.14,p*.75,.32);
+  }
+  const brAz=[[-1.58,.58],[-.17,.64],[1.22,.56],[2.52,.60]];
+  for(let bi=0;bi<brAz.length;bi++){
+    const [a0,span]=brAz[bi],R=102,y=4.4;
+    for(let k=0;k<3;k++){
+      const dir=k%2?1:-1,spd=.075+k*.022,u=((t*spd+bi*.31+k*.37)%1+1)%1;
+      const az=a0+(dir>0?u:1-u)*span,az2=az-dir*.016;
+      const x1=Math.sin(az)*R,z1=-Math.cos(az)*R,x2=Math.sin(az2)*R,z2=-Math.cos(az2)*R;
+      const col=dir>0?[1,.62,.2]:[.18,.95,1];
+      line(LB,x1,y,z1,x2,y,z2,col,.68,0);
+      pushV(PB,x1,y,z1,col[0],col[1],col[2],.8,.22);
+    }
+  }
+}
+
 function fsq(lp){gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.enableVertexAttribArray(lp);gl.vertexAttribPointer(lp,2,gl.FLOAT,false,0,0);
   gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.disableVertexAttribArray(lp);}
 function render(time){
@@ -841,6 +906,7 @@ function render(time){
     pushV(SB,s.x,s.y,s.z,Math.min(1,lr),Math.min(1,lg),Math.min(1,lb),alpha,s.s*(1+2.1*u),s.sd);
   }
   drawNeon3D(bt);
+  drawDistantLife(bt);
 
   // kamera
   const asp=canvas.width/canvas.height;
@@ -879,7 +945,7 @@ function render(time){
   gl.viewport(0,0,canvas.width,canvas.height);
   gl.disable(gl.BLEND);
   gl.useProgram(S);
-  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,PANO_TEX);gl.uniform1i(sL.pano,1);
+  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,PANO_TEX);gl.uniform1i(sL.pano,1);gl.uniform1f(sL.oct,Q[qLevel].oct);
   gl.uniform2f(sL.r,canvas.width,canvas.height);gl.uniform1f(sL.t,bt);
   gl.uniform3fv(sL.cf,camF);gl.uniform3fv(sL.cr,nrm3(cr3(camF,camU)));gl.uniform3fv(sL.cu,camU);gl.uniform1f(sL.th,Math.tan(fov/2));gl.uniform3f(sL.fl,Math.min(fr,.8),Math.min(fg,.8),Math.min(fb,.8));
   fsq(sL.p);
@@ -915,7 +981,7 @@ function render(time){
   gl.disableVertexAttribArray(loc.p);gl.disableVertexAttribArray(loc.c);gl.disableVertexAttribArray(loc.s);gl.disableVertexAttribArray(loc.sd);
 
   gl.useProgram(C);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,ftex);
-  gl.uniform1i(cL.tx,0);gl.uniform2f(cL.r,canvas.width,canvas.height);
+  gl.uniform1i(cL.tx,0);gl.uniform2f(cL.r,canvas.width,canvas.height);gl.uniform1f(cL.blOn,Q[qLevel].bl);
   fsq(cL.p);
 }
 
@@ -1145,9 +1211,11 @@ async function keepAwake(){
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")keepAwake();});
 keepAwake();
 
-/* ---------- rozmiar i pętla ---------- */
+/* ---------- automatyczne skalowanie jakości (FPS) i pętla ---------- */
+const Q=[{dpr:1,oct:2,smoke:180,spark:2400,bl:0},{dpr:1.25,oct:3,smoke:400,spark:4800,bl:1},{dpr:2,oct:5,smoke:800,spark:9000,bl:1}];
+let qLevel=2,fpsAcc=0,fpsFrames=0,lowS=0,highS=0;
 function resize(){
-  const dpr=Math.min(devicePixelRatio||1,2);
+  const dpr=Math.min(devicePixelRatio||1,Q[qLevel].dpr);
   canvas.width=innerWidth*dpr|0;canvas.height=innerHeight*dpr|0;
   mkFBO();
 }
@@ -1156,6 +1224,13 @@ addEventListener("resize",resize);resize();
 let last=performance.now(),acc=0,nextAuto=.3,clock=0;
 function frame(t){
   let dt=Math.min(.05,(t-last)/1000);last=t;clock+=dt;
+  fpsAcc+=dt;fpsFrames++;
+  if(fpsAcc>1.6){
+    const fps=fpsFrames/fpsAcc;fpsAcc=0;fpsFrames=0;
+    if(fps<28){lowS++;highS=0;if(lowS>=2&&qLevel>0){qLevel--;lowS=0;resize();}}
+    else if(fps>52){highS++;lowS=0;if(highS>=3&&qLevel<2){qLevel++;highS=0;resize();}}
+    else{lowS=0;highS=0;}
+  }
   if(started){
     acc+=dt;
     if(acc>nextAuto){
