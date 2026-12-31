@@ -1071,7 +1071,8 @@ function whistle(dur,x,z,elab){
     nextWhistler=clock+rnd(14,28);
     whistlerRocket(dur,x,z);
   }
-  const out=spatialOut(x,z,36),t0=AC.currentTime+.01;
+  const out=spatialOut(x,z,62),t0=AC.currentTime+.01;
+  const dlp=AC.createBiquadFilter();dlp.type="lowpass";dlp.frequency.value=1900;dlp.connect(out); // oddalony, przytłumiony szum startu
   const playS=(dt,rMul,vol)=>{
     const s=AC.createBufferSource(),g=AC.createGain(),t=t0+dt;
     s.buffer=LAUNCH_BUF;
@@ -1079,21 +1080,21 @@ function whistle(dur,x,z,elab){
     s.playbackRate.value=rate;
     const pd=LAUNCH_BUF.duration/rate;
     g.gain.setValueAtTime(vol,t);g.gain.setValueAtTime(vol,t+Math.max(.05,pd-.14));g.gain.linearRampToValueAtTime(0,t+pd);
-    s.connect(g);g.connect(out);s.start(t);
+    s.connect(g);g.connect(dlp);s.start(t);
   };
-  playS(0,1,.36);
+  playS(0,1,.18);
   if(elab){
-    playS(rnd(.22,.32),rnd(1.32,1.52),.24); // drugi, wyższy stopień z próbki
-    if(NOISE_W){ // miękki powietrzny świst dużego ładunku (filtrowany szum, bez piszczących oscylatorów)
+    playS(rnd(.22,.32),rnd(1.32,1.52),.12); // drugi, wyższy stopień z próbki (ściszony o połowę)
+    if(NOISE_W){ // miękki, odległy powietrzny szum dużego ładunku
       const n=AC.createBufferSource(),bp=AC.createBiquadFilter(),ng=AC.createGain(),end=t0+dur;
       n.buffer=NOISE_W;n.loop=true;
       bp.type="bandpass";bp.Q.value=9;
       bp.frequency.setValueAtTime(1050,t0+.05);
       bp.frequency.exponentialRampToValueAtTime(2700,t0+dur*.68);
       bp.frequency.exponentialRampToValueAtTime(2050,end);
-      ng.gain.setValueAtTime(0,t0);ng.gain.linearRampToValueAtTime(.16,t0+.22);
-      ng.gain.setValueAtTime(.16,end-.18);ng.gain.linearRampToValueAtTime(0,end+.06);
-      n.connect(bp);bp.connect(ng);ng.connect(out);n.start(t0);n.stop(end+.08);
+      ng.gain.setValueAtTime(0,t0);ng.gain.linearRampToValueAtTime(.08,t0+.22);
+      ng.gain.setValueAtTime(.08,end-.18);ng.gain.linearRampToValueAtTime(0,end+.06);
+      n.connect(bp);bp.connect(ng);ng.connect(dlp);n.start(t0);n.stop(end+.08);
     }
   }
 }
