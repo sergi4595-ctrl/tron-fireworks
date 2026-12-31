@@ -111,7 +111,13 @@ if(now0.getMonth()===0&&now0.getDate()===1&&now0.getHours()<1){target=new Date(n
 const YEAR=target.getFullYear();
 if(params.get("demo")==="1")target=new Date(Date.now()+13000);
 const pad=n=>String(n).padStart(2,"0");
-let celebrating=false,lastCountSec=11;
+let celebrating=false,lastCountSec=11,aurora=0;
+function startTestCountdown(){
+  target=new Date(Date.now()+10500);celebrating=false;lastCountSec=11;aurora=0;
+  if(typeof started!=="undefined"&&!started){started=true;$("enter").style.display="none";}
+  tickCount();
+  if(typeof toast==="function")toast("Test: 10s → 00:00!");
+}
 function tickCount(){
   const d=target-Date.now();
   if(d<=0){
@@ -162,7 +168,7 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-uniform vec2 r;uniform float t;uniform vec3 fl,cf,cr,cu;uniform float th;uniform sampler2D pano;uniform float oct;
+uniform vec2 r;uniform float t;uniform vec3 fl,cf,cr,cu;uniform float th;uniform sampler2D pano;uniform float oct;uniform float aur;
 float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}
@@ -188,6 +194,18 @@ vec3 skyAt(vec3 d0){
  vec3 cc=mix(vec3(.015,.10,.13),vec3(.11,.42,.46),lit)*(.55+.6*d);
  cc+=fl*(.5+d);
  col=mix(col,cc,c*.75);
+ // cyfrowa zorza polarna (aktywuje się o północy, falujące pionowe kurtyny + cyfrowe prążki)
+ if(aur>.005&&y>.06){
+  float az=atan(d0.x,-d0.z);
+  float w1=sin(az*3.2+t*.42)+.55*cos(az*6.4-t*.31)+.3*sin(az*11.+t*.6);
+  float b1=exp(-pow((y-.32-w1*.075)*8.5,2.));
+  float w2=cos(az*2.6-t*.35)+.5*sin(az*5.8+t*.48);
+  float b2=exp(-pow((y-.46-w2*.085)*7.0,2.));
+  float rays=.62+.38*sin(az*58.+w1*4.5-t*1.6); // pionowe cyfrowe promienie zorzy
+  vec3 ac1=mix(vec3(.06,.95,.82),vec3(.12,.72,1.),smoothstep(.15,.48,y));
+  vec3 ac2=mix(vec3(.14,.92,1.),vec3(.88,.22,1.),smoothstep(.34,.64,y));
+  col+=(ac1*b1*.68+ac2*b2*.52)*rays*smoothstep(.06,.22,y)*aur;
+ }
  // 2D bitmapa odległych miast, mostów i wzgórz 360° (spójna z obiektami 3D + odbijana w lodzie)
  if(y<.34){
   float pu=fract(atan(d0.x,-d0.z)/6.2831853+.5);
@@ -220,7 +238,7 @@ void main(){
  }
  gl_FragColor=vec4(base+bl*.52,1.);
 }`);
-const sL={p:gl.getAttribLocation(S,"p"),r:gl.getUniformLocation(S,"r"),t:gl.getUniformLocation(S,"t"),fl:gl.getUniformLocation(S,"fl"),cf:gl.getUniformLocation(S,"cf"),cr:gl.getUniformLocation(S,"cr"),cu:gl.getUniformLocation(S,"cu"),th:gl.getUniformLocation(S,"th"),pano:gl.getUniformLocation(S,"pano"),oct:gl.getUniformLocation(S,"oct")};
+const sL={p:gl.getAttribLocation(S,"p"),r:gl.getUniformLocation(S,"r"),t:gl.getUniformLocation(S,"t"),fl:gl.getUniformLocation(S,"fl"),cf:gl.getUniformLocation(S,"cf"),cr:gl.getUniformLocation(S,"cr"),cu:gl.getUniformLocation(S,"cu"),th:gl.getUniformLocation(S,"th"),pano:gl.getUniformLocation(S,"pano"),oct:gl.getUniformLocation(S,"oct"),aur:gl.getUniformLocation(S,"aur")};
 /* ---------- 2D panorama bitmap (2048x512): odległe miasta TRON, mosty wiszące i pasma wzgórz ---------- */
 function mkPanoramaTex(){
   const W=2048,H=512,cv=document.createElement("canvas");cv.width=W;cv.height=H;
@@ -935,7 +953,7 @@ function render(time){
   gl.viewport(0,0,canvas.width,canvas.height);
   gl.disable(gl.BLEND);
   gl.useProgram(S);
-  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,PANO_TEX);gl.uniform1i(sL.pano,1);gl.uniform1f(sL.oct,Q[qLevel].oct);
+  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,PANO_TEX);gl.uniform1i(sL.pano,1);gl.uniform1f(sL.oct,Q[qLevel].oct);gl.uniform1f(sL.aur,aurora);
   gl.uniform2f(sL.r,canvas.width,canvas.height);gl.uniform1f(sL.t,bt);
   gl.uniform3fv(sL.cf,camF);gl.uniform3fv(sL.cr,nrm3(cr3(camF,camU)));gl.uniform3fv(sL.cu,camU);gl.uniform1f(sL.th,Math.tan(fov/2));gl.uniform3f(sL.fl,Math.min(fr,.8),Math.min(fg,.8),Math.min(fb,.8));
   fsq(sL.p);
@@ -1181,6 +1199,11 @@ canvas.addEventListener("pointercancel",()=>{drag=null;});
 function salvo(n){for(let i=0;i<n;i++)setTimeout(autoLaunch,i*180);}
 
 function toast(t){const o=$("toast");o.textContent=t;o.style.opacity=1;setTimeout(()=>o.style.opacity=0,1800);}
+$("name").addEventListener("input",()=>{
+  if($("name").value.trim().toLowerCase()==="test"){
+    $("name").blur();startTestCountdown();
+  }
+});
 $("share").addEventListener("click",async()=>{
   const n=$("name").value.trim();
   const u=new URL(location.href);u.search="";if(n)u.searchParams.set("to",n);if(params.get("lang"))u.searchParams.set("lang",LANG);
@@ -1214,6 +1237,7 @@ addEventListener("resize",resize);resize();
 let last=performance.now(),acc=0,nextAuto=.3,clock=0;
 function frame(t){
   let dt=Math.min(.05,(t-last)/1000);last=t;clock+=dt;
+  aurora=Math.min(1,Math.max(0,aurora+(celebrating?dt*.38:-dt*.8))); // płynne pojawienie się cyfrowej zorzy o północy
   fpsAcc+=dt;fpsFrames++;
   if(fpsAcc>1.6){
     const fps=fpsFrames/fpsAcc;fpsAcc=0;fpsFrames=0;
