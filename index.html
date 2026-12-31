@@ -1046,21 +1046,19 @@ function whistlerRocket(dur,x,z){
   mix.gain.setValueAtTime(0,t0);mix.gain.linearRampToValueAtTime(.55,t0+.14);
   mix.gain.setValueAtTime(.55,end-.18);mix.gain.linearRampToValueAtTime(0,end+.08);
   lp.connect(mix);mix.connect(out);
-  const fStart=rnd(1350,1650),fPeak=rnd(2500,3050),fEnd=rnd(1700,2050);
-  // 1) miękki rdzeń sinusoidalny z nieregularnym drżeniem pirotechnicznym (jak prawdziwy gwizdek w oddali)
+  const fHi=rnd(2750,3250),fLo=rnd(1050,1350);
+  // 1) miękki rdzeń sinusoidalny z drżeniem, opadający od wyższej do niższej częstotliwości
   const o=AC.createOscillator(),og=AC.createGain(),lfo=AC.createOscillator(),lg=AC.createGain();
-  o.type="sine";o.frequency.setValueAtTime(fStart,t0);
-  o.frequency.exponentialRampToValueAtTime(fPeak,t0+dur*.52);
-  o.frequency.exponentialRampToValueAtTime(fEnd,end);
-  lfo.frequency.value=rnd(19,27);lg.gain.value=rnd(38,65);lfo.connect(lg);lg.connect(o.frequency);
+  o.type="sine";o.frequency.setValueAtTime(fHi,t0);
+  o.frequency.exponentialRampToValueAtTime(fLo,end);
+  lfo.frequency.value=rnd(19,27);lg.gain.value=rnd(35,58);lfo.connect(lg);lg.connect(o.frequency);
   og.gain.value=.085;o.connect(og);og.connect(lp);
   o.start(t0);lfo.start(t0);o.stop(end+.1);lfo.stop(end+.1);
-  // 2) rezonans powietrzny z szumu podążający za tym samym łukiem (zdejmuje "syntetyczność" tonu)
+  // 2) rezonans powietrzny z szumu podążający za opadającym łukiem (zdejmuje "syntetyczność" tonu)
   if(NOISE_W){
     const n=AC.createBufferSource(),bp=AC.createBiquadFilter(),ng=AC.createGain();
     n.buffer=NOISE_W;n.loop=true;bp.type="bandpass";bp.Q.value=18;
-    bp.frequency.setValueAtTime(fStart,t0);bp.frequency.exponentialRampToValueAtTime(fPeak,t0+dur*.52);
-    bp.frequency.exponentialRampToValueAtTime(fEnd,end);
+    bp.frequency.setValueAtTime(fHi,t0);bp.frequency.exponentialRampToValueAtTime(fLo,end);
     ng.gain.value=.55;n.connect(bp);bp.connect(ng);ng.connect(lp);n.start(t0);n.stop(end+.1);
   }
 }
