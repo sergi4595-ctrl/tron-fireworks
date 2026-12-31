@@ -131,7 +131,7 @@ void main(){float a=1.;
   d+=.22*sin(q.x*9.+vS*40.)*sin(q.y*8.-vS*23.)+.12*sin(q.x*19.+vS*7.)*sin(q.y*17.+vS*13.);
   float f=clamp(1.-d,0.,1.);gl_FragColor=vec4(v.rgb,v.a*dim*f*f*(3.-2.*f));return;}
  if(pt>.5){float d=length(gl_PointCoord-.5)*2.;if(d>1.)discard;a=pow(1.-d,2.2)+.35*step(d,.25);}
- float fk=abs(fogK),fg=fk>0.?1.-exp(-max(0.,vD-32.)*fk):0.;
+ float fk=abs(fogK),fg=fk>0.?1.-exp(-max(0.,vD-24.)*fk):0.;
  vec3 col=fogK>0.?mix(v.rgb,fogC,fg):v.rgb;
  float al=v.a*dim*a*(fk>0.?1.-fg*.75:1.);
  gl_FragColor=vec4(col*al,1.);}`);
@@ -155,7 +155,7 @@ vec3 skyAt(vec3 d0){
  vec3 hor=vec3(.02,.24,.27),mid=vec3(.01,.11,.14),top=vec3(0.,.03,.055);
  float y=abs(d0.y),e=clamp(y,0.,1.);
  vec3 col=mix(hor,mid,smoothstep(0.,.35,e));col=mix(col,top,smoothstep(.25,.95,e));
- float mist=exp(-y*7.5);col=mix(col,vec3(.022,.22,.26)+fl*.35,mist*.48);
+ float mist=exp(-y*5.2);col=mix(col,vec3(.024,.21,.25)+fl*.38,mist*.62);
  col+=fl*.12;
  vec2 q=d0.xz/(e+.35)*1.9+vec2(t*.012,0.);
  float w=fbm(q*.6+vec2(0.,t*.004));
@@ -171,33 +171,20 @@ void main(){
  vec2 sc=gl_FragCoord.xy/r*2.-1.;vec3 dr=normalize(cf+cr*sc.x*th*(r.x/r.y)+cu*sc.y*th);
  vec3 sky=skyAt(dr);
  // ciemna tafla lodu dla promieni poniżej horyzontu: stonowane odbicie nieba i chmur z Fresnelem
- float ice=smoothstep(0.,-.04,dr.y);
+ float ice=smoothstep(0.,-.06,dr.y);
  float fres=mix(.34,.11,clamp(-dr.y*2.8,0.,1.));
  vec3 refl=sky*vec3(.72,.92,1.)*fres+vec3(.001,.008,.014)+fl*(.10*exp(dr.y*7.));
  gl_FragColor=vec4(mix(sky,refl,ice),1.);
 }`);
 const C=prog(VQ,`precision mediump float;uniform sampler2D tx;uniform vec2 r;
-vec3 bt(vec2 uv){vec3 c=texture2D(tx,uv).rgb;return max(c-.32,vec3(0.));} // próg bloomu
-vec3 hi(vec2 uv){ // próg flary: reaguje tylko na najjaśniejsze rozbłyski i rdzenie
- if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.)return vec3(0.);
- return max(texture2D(tx,uv).rgb-.58,vec3(0.));
-}
+vec3 bt(vec2 uv){vec3 c=texture2D(tx,uv).rgb;return max(c-.32,vec3(0.));} // próg bloomu: świecą tylko jasne rozbłyski i iskry
 void main(){
  vec2 uv=gl_FragCoord.xy/r,px=max(1.,min(r.x,r.y)/900.)/r;
  vec3 base=texture2D(tx,uv).rgb,bl=vec3(0.);
  float d1=4.5,d2=12.0;
  bl+=(bt(uv+vec2(d1,0.)*px)+bt(uv-vec2(d1,0.)*px)+bt(uv+vec2(0.,d1)*px)+bt(uv-vec2(0.,d1)*px))*.16;
  bl+=(bt(uv+vec2(d2,d2)*px)+bt(uv+vec2(-d2,d2)*px)+bt(uv+vec2(d2,-d2)*px)+bt(uv+vec2(-d2,-d2)*px))*.09;
- // subtelne flary w obiektywie: smuga anamorficzna + odbicia soczewek (ghosts) przez środek kadru
- vec3 streak=(hi(uv+vec2(24.,0.)*px)+hi(uv-vec2(24.,0.)*px))*.09
-            +(hi(uv+vec2(54.,0.)*px)+hi(uv-vec2(54.,0.)*px))*.055
-            +(hi(uv+vec2(92.,0.)*px)+hi(uv-vec2(92.,0.)*px))*.03;
- vec2 gv=vec2(.5)-uv;
- float vig=smoothstep(.88,.12,length(gv));
- vec3 ghost=hi(uv+gv*1.55)*vec3(.65,.95,1.15)*.11
-           +hi(uv+gv*2.15)*vec3(1.1,.8,.65)*.085
-           +hi(uv+gv*2.65)*vec3(.75,.7,1.15)*.065;
- gl_FragColor=vec4(base+bl*.52+streak*vec3(.75,.95,1.15)+ghost*vig,1.);
+ gl_FragColor=vec4(base+bl*.52,1.);
 }`);
 const sL={p:gl.getAttribLocation(S,"p"),r:gl.getUniformLocation(S,"r"),t:gl.getUniformLocation(S,"t"),fl:gl.getUniformLocation(S,"fl"),cf:gl.getUniformLocation(S,"cf"),cr:gl.getUniformLocation(S,"cr"),cu:gl.getUniformLocation(S,"cu"),th:gl.getUniformLocation(S,"th")};
 const cL={p:gl.getAttribLocation(C,"p"),tx:gl.getUniformLocation(C,"tx"),r:gl.getUniformLocation(C,"r")};
@@ -790,12 +777,12 @@ function render(time){
   gl.uniform1f(loc.k,canvas.height/(2*Math.tan(fov/2)));
   gl.uniform1f(loc.mx,MAXPS);
   gl.uniform1f(loc.dim,1);
-  gl.uniform3f(loc.fogC,Math.min(1,.02+fr*.28),Math.min(1,.22+fg*.28),Math.min(1,.25+fb*.28));
-  gl.uniform1f(loc.fogK,.016);                   // mgła dla pełnych brył gór i wieżowców
+  gl.uniform3f(loc.fogC,Math.min(1,.024+fr*.32),Math.min(1,.21+fg*.32),Math.min(1,.25+fb*.32));
+  gl.uniform1f(loc.fogK,.021);                   // mgła dla pełnych brył gór i wieżowców
   gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT);
   draw(MB,gl.TRIANGLES,false);                  // pełne ciemne bryły gór i budowli
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
-  gl.uniform1f(loc.fogK,-.014);                  // wygaszanie odległych krawędzi we mgle
+  gl.uniform1f(loc.fogK,-.018);                  // wygaszanie odległych krawędzi we mgle
   draw(GB,gl.LINES,false);                      // kartezjańska siatka podłoża
   draw(ME,gl.LINES,false);                      // krawędzie gór i budowli
   // odbicie lustrzane na tafli lodu y=0 (góry, budowle, dym, fajerwerki, iskry i neon 3D)
