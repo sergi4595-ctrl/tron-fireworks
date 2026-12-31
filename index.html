@@ -178,10 +178,12 @@ vec3 skyAt(vec3 d0){
  float d=fbm(q+w*1.1);
  float d2=fbm(q+w*1.1+vec2(.06,.09));
  float c=smoothstep(.46,.82,d)*smoothstep(.03,.2,y);
- // subtelne migoczące gwiazdy w zenicie (widoczne w przerwach między chmurami)
+ // losowo migoczące gwiazdy w zenicie (każda ma własne tempo i fazę, widoczne między chmurami)
  vec2 sc2=floor(d0.xz/(e+.14)*95.);
- float sh=h(sc2),star=step(.9955,sh)*smoothstep(.12,.38,y)*(1.-c*.85)*(.55+.45*sin(t*2.5+sh*60.));
- col+=vec3(.65,.9,1.)*star*.55;
+ float sh=h(sc2),sh2=h(sc2+vec2(17.3,31.7));
+ float tw=.25+.75*pow(.5+.5*sin(t*(1.1+sh2*5.2)+sh*80.)*cos(t*(.7+fract(sh*43.1)*3.4)+sh2*50.),2.);
+ float star=step(.9955,sh)*smoothstep(.12,.38,y)*(1.-c*.85)*tw;
+ col+=vec3(.65,.9,1.)*star*.65;
  float lit=clamp((d-d2)*5.+.55,0.,1.);
  vec3 cc=mix(vec3(.015,.10,.13),vec3(.11,.42,.46),lit)*(.55+.6*d);
  cc+=fl*(.5+d);
@@ -818,23 +820,11 @@ function fireDigit(num){
 function finaleSalvo(){ // wielki finał o północy: fala 12 fajerwerków
   for(let i=0;i<12;i++)setTimeout(autoLaunch,i*210);
 }
-// życie w oddali: światła pojazdów na dalekich mostach i pulsujące światła na szczytach wieżowców
+// życie w oddali: pulsujące światła ostrzegawcze na szczytach najwyższych wieżowców
 function drawDistantLife(t){
   for(const [bx,by,bz,ph,isC] of beacons){
     const p=.25+.75*Math.pow(.5+.5*Math.sin(t*2.1+ph),4);
     pushV(PB,bx,by,bz,isC?.15:1,isC?.95:.22,isC?1:.14,p*.75,.32);
-  }
-  const brAz=[[-1.58,.58],[-.17,.64],[1.22,.56],[2.52,.60]];
-  for(let bi=0;bi<brAz.length;bi++){
-    const [a0,span]=brAz[bi],R=102,y=4.4;
-    for(let k=0;k<3;k++){
-      const dir=k%2?1:-1,spd=.075+k*.022,u=((t*spd+bi*.31+k*.37)%1+1)%1;
-      const az=a0+(dir>0?u:1-u)*span,az2=az-dir*.016;
-      const x1=Math.sin(az)*R,z1=-Math.cos(az)*R,x2=Math.sin(az2)*R,z2=-Math.cos(az2)*R;
-      const col=dir>0?[1,.62,.2]:[.18,.95,1];
-      line(LB,x1,y,z1,x2,y,z2,col,.68,0);
-      pushV(PB,x1,y,z1,col[0],col[1],col[2],.8,.22);
-    }
   }
 }
 
