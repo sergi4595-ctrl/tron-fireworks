@@ -400,15 +400,15 @@ function rotY(v,a){const c=Math.cos(a),s=Math.sin(a);return[v[0]*c+v[2]*s,v[1],-
 function rotX(v,a){const c=Math.cos(a),s=Math.sin(a);return[v[0],v[1]*c-v[2]*s,v[1]*s+v[2]*c];}
 
 function launch(x,z,ty){
-  const dur=rnd(.9,1.3),elab=Math.random()<.28;whistle(dur,x,z,elab);
-  rockets.push({x,z,y:0,ty:ty||rnd(8,16),t:0,dur,col:pick(PALETTE),elab});
+  const dur=rnd(1.05,1.55),elab=Math.random()<.28;whistle(dur,x,z,elab);
+  rockets.push({x,z,y:0,ty:ty||rnd(16,32),t:0,dur,col:pick(PALETTE),elab});
 }
 function explode(x,y,z,col,o){
   o=o||{};
   const dd=Math.hypot(x,z),depth=o.depth||0;
   // ~12% szans na rzadki, klasyczny fajerwerk (peonia / chryzantema / złota wierzba) bez siatki krawędzi
   if(!o.shape&&!depth&&Math.random()<.12){
-    const R=rnd(4,6.8)*Math.max(.9,Math.min(1.8,dd/16));
+    const R=rnd(4,6.8)*Math.max(.95,Math.min(2.7,dd/20));
     const willow=Math.random()<.4,col2=willow?[1,.82,.32]:(Math.random()<.6?pick(PALETTE):col);
     const cMain=willow?[1,.9,.55]:col,N=willow?115:140;
     for(let i=0;i<N;i++){
@@ -427,7 +427,7 @@ function explode(x,y,z,col,o){
   }
   const r0=Math.random();                          // ~30% platońskie, ~35% fraktale, reszta: pozostałe kształty
   const sh=o.shape||(r0<.3?pick(PLATONIC):r0<.65?pick(FRACTALS):pick(SHAPES));
-  const R=o.R||(sh.heavy?rnd(4,6.5):rnd(3.2,6))*Math.max(.9,Math.min(1.8,dd/16)),tilt1=rnd(0,6.28),tilt2=rnd(0,6.28);
+  const R=o.R||(sh.heavy?rnd(4,6.5):rnd(3.2,6))*Math.max(.95,Math.min(2.7,dd/20)),tilt1=rnd(0,6.28),tilt2=rnd(0,6.28);
   const V=sh.V.map(v=>rotX(rotY(v,tilt1),tilt2));
   const col2=Math.random()<.6?pick(PALETTE):col;
   bursts.push({x,y,z,V,E:sh.E,R,col,col2,t:0,life:o.life||rnd(3.4,4.6),spin:rnd(-1.2,1.2),
@@ -627,9 +627,9 @@ const NF={
 };
 function drawNeon3D(t){
   const rows=[
-    {txt:TR.l1,y:12.6,cw:1.3,ch:1.75,gap:.5,R:26,col:[.14,.94,1],core:[.85,1,1]},
-    {txt:TR.l2,y:9.7,cw:1.3,ch:1.75,gap:.5,R:26,col:[.14,.94,1],core:[.85,1,1]},
-    {txt:String(YEAR),y:6.8,cw:1.5,ch:1.95,gap:.65,R:25.5,col:[1,.54,.12],core:[1,.92,.72]}
+    {txt:TR.l1,y:14.8,cw:1.5,ch:2.0,gap:.55,R:32,col:[.14,.94,1],core:[.85,1,1]},
+    {txt:TR.l2,y:11.6,cw:1.5,ch:2.0,gap:.55,R:32,col:[.14,.94,1],core:[.85,1,1]},
+    {txt:String(YEAR),y:8.4,cw:1.75,ch:2.2,gap:.72,R:31.5,col:[1,.54,.12],core:[1,.92,.72]}
   ];
   const floatY=Math.sin(t*1.1)*.28;
   let idx=0;
@@ -969,22 +969,25 @@ $("hint").textContent=touchy?TR.ht:TR.hd;
 function fireAt(cx,cy){ // strzał w kierunku dotkniętego punktu sfery
   const asp=innerWidth/innerHeight,th=Math.tan(curFov/2),nx=cx/innerWidth*2-1,ny=1-cy/innerHeight*2,rt=nrm3(cr3(camF,camU));
   const d=nrm3([0,1,2].map(i=>camF[i]+rt[i]*nx*th*asp+camU[i]*ny*th));
-  const R=24,h=Math.hypot(d[0],d[2])||1;
-  launch(d[0]/h*R+rnd(-.5,.5),d[2]/h*R,Math.max(7,Math.min(22,1.7+d[1]/h*R)));
+  const R=38,h=Math.hypot(d[0],d[2])||1;
+  launch(d[0]/h*R+rnd(-.8,.8),d[2]/h*R,Math.max(12,Math.min(34,1.7+d[1]/h*R)));
 }
-function autoLaunch(){ // narastanie blisko obiektywu w jednym punkcie + losowe za kadrem/za plecami
+function autoLaunch(){ // trzy plany głębi (pierwszy plan, środek, daleki horyzont) + losowe za plecami
   const b=Math.min(1,dwellTime/18),roll=Math.random();
   let az,r,ty;
-  if(roll<.26){ // losowe za kadrem lub za plecami
+  if(roll<.22){ // losowe za kadrem lub za plecami
     az=camYaw+(Math.random()<.5?1:-1)*rnd(1.35,3.14);
-    r=rnd(15,30);ty=rnd(9,19);
-  }else if(roll<.26+.55*b+.2){ // blisko kamery ("pod obiektyw"), im dłużej patrzymy w jeden punkt, tym gęściej
-    az=camYaw+rnd(-.65,.65)*(1-.35*b);
-    r=rnd(8.5,17-3.5*b);
-    ty=Math.max(6.5,Math.min(19,1.7+camF[1]*r+rnd(1.5,5.5)));
-  }else{
+    r=rnd(26,56);ty=rnd(16,34);
+  }else if(roll<.22+.32*b+.15){ // pierwszy/bliższy plan (narasta w jednym punkcie)
+    az=camYaw+rnd(-.75,.75)*(1-.3*b);
+    r=rnd(20,33-4*b);
+    ty=Math.max(14,Math.min(28,1.7+camF[1]*r+rnd(5,11)));
+  }else if(roll<.78){ // drugi plan: wysoko nad górami i neonem
     az=camYaw+rnd(-1.05,1.05);
-    r=rnd(14,29);ty=rnd(9,20);
+    r=rnd(38,62);ty=rnd(22,40);
+  }else{ // daleki horyzont: wielkie wybuchy nad odległym pasmem gór i miastem
+    az=camYaw+rnd(-1.15,1.15);
+    r=rnd(68,96);ty=rnd(30,52);
   }
   launch(Math.sin(az)*r,-Math.cos(az)*r,ty);
 }
