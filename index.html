@@ -1008,9 +1008,9 @@ let AC=null,soundOn=false,soundAsked=false,MASTER=null,REV=null,LAUNCH_BUF=null,
 function initSound(on){
   if(!AC){
     AC=new(window.AudioContext||window.webkitAudioContext)();
-    // kompresor, żeby salwy nie przesterowały
-    MASTER=AC.createDynamicsCompressor();MASTER.threshold.value=-14;MASTER.ratio.value=5;MASTER.attack.value=.003;MASTER.release.value=.25;
-    const mg=AC.createGain();mg.gain.value=.55;MASTER.connect(mg);mg.connect(AC.destination);
+    // wzmocnienie głośności + limiter przed wyjściem, żeby salwy nie przesterowały
+    const comp=AC.createDynamicsCompressor();comp.threshold.value=-6;comp.ratio.value=8;comp.attack.value=.002;comp.release.value=.2;
+    MASTER=AC.createGain();MASTER.gain.value=1.55;MASTER.connect(comp);comp.connect(AC.destination);
     // lekki pogłos (echo nocnego nieba)
     const len=AC.sampleRate*2.2,ir=AC.createBuffer(2,len,AC.sampleRate);
     for(let c=0;c<2;c++){const ch=ir.getChannelData(c);for(let i=0;i<len;i++)ch[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.8);}
