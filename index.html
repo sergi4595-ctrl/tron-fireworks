@@ -170,21 +170,34 @@ vec3 skyAt(vec3 d0){
 void main(){
  vec2 sc=gl_FragCoord.xy/r*2.-1.;vec3 dr=normalize(cf+cr*sc.x*th*(r.x/r.y)+cu*sc.y*th);
  vec3 sky=skyAt(dr);
- // tafla lodu dla promieni poniżej horyzontu: odbicie nieba, chmur i rozbłysków z efektem Fresnela
+ // ciemna tafla lodu dla promieni poniżej horyzontu: stonowane odbicie nieba i chmur z Fresnelem
  float ice=smoothstep(0.,-.04,dr.y);
- float fres=mix(.54,.24,clamp(-dr.y*2.6,0.,1.));
- vec3 refl=sky*vec3(.78,.96,1.)*fres+vec3(.004,.022,.034)+fl*(.16*exp(dr.y*6.));
+ float fres=mix(.34,.11,clamp(-dr.y*2.8,0.,1.));
+ vec3 refl=sky*vec3(.72,.92,1.)*fres+vec3(.001,.008,.014)+fl*(.10*exp(dr.y*7.));
  gl_FragColor=vec4(mix(sky,refl,ice),1.);
 }`);
 const C=prog(VQ,`precision mediump float;uniform sampler2D tx;uniform vec2 r;
-vec3 bt(vec2 uv){vec3 c=texture2D(tx,uv).rgb;return max(c-.32,vec3(0.));} // próg bloomu: świecą tylko jasne rozbłyski i iskry
+vec3 bt(vec2 uv){vec3 c=texture2D(tx,uv).rgb;return max(c-.32,vec3(0.));} // próg bloomu
+vec3 hi(vec2 uv){ // próg flary: reaguje tylko na najjaśniejsze rozbłyski i rdzenie
+ if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.)return vec3(0.);
+ return max(texture2D(tx,uv).rgb-.58,vec3(0.));
+}
 void main(){
  vec2 uv=gl_FragCoord.xy/r,px=max(1.,min(r.x,r.y)/900.)/r;
  vec3 base=texture2D(tx,uv).rgb,bl=vec3(0.);
  float d1=4.5,d2=12.0;
  bl+=(bt(uv+vec2(d1,0.)*px)+bt(uv-vec2(d1,0.)*px)+bt(uv+vec2(0.,d1)*px)+bt(uv-vec2(0.,d1)*px))*.16;
  bl+=(bt(uv+vec2(d2,d2)*px)+bt(uv+vec2(-d2,d2)*px)+bt(uv+vec2(d2,-d2)*px)+bt(uv+vec2(-d2,-d2)*px))*.09;
- gl_FragColor=vec4(base+bl*.52,1.);
+ // subtelne flary w obiektywie: smuga anamorficzna + odbicia soczewek (ghosts) przez środek kadru
+ vec3 streak=(hi(uv+vec2(24.,0.)*px)+hi(uv-vec2(24.,0.)*px))*.09
+            +(hi(uv+vec2(54.,0.)*px)+hi(uv-vec2(54.,0.)*px))*.055
+            +(hi(uv+vec2(92.,0.)*px)+hi(uv-vec2(92.,0.)*px))*.03;
+ vec2 gv=vec2(.5)-uv;
+ float vig=smoothstep(.88,.12,length(gv));
+ vec3 ghost=hi(uv+gv*1.55)*vec3(.65,.95,1.15)*.11
+           +hi(uv+gv*2.15)*vec3(1.1,.8,.65)*.085
+           +hi(uv+gv*2.65)*vec3(.75,.7,1.15)*.065;
+ gl_FragColor=vec4(base+bl*.52+streak*vec3(.75,.95,1.15)+ghost*vig,1.);
 }`);
 const sL={p:gl.getAttribLocation(S,"p"),r:gl.getUniformLocation(S,"r"),t:gl.getUniformLocation(S,"t"),fl:gl.getUniformLocation(S,"fl"),cf:gl.getUniformLocation(S,"cf"),cr:gl.getUniformLocation(S,"cr"),cu:gl.getUniformLocation(S,"cu"),th:gl.getUniformLocation(S,"th")};
 const cL={p:gl.getAttribLocation(C,"p"),tx:gl.getUniformLocation(C,"tx"),r:gl.getUniformLocation(C,"r")};
@@ -489,7 +502,7 @@ function updateSim(dt){
 function buildGrid(){ // gęste środowisko TRON Outlands + panorama wieżowców + dalekie góry we mgle
   GB.n=0;MB.n=0;ME.n=0;
   const c=[.08,.75,1],LIM=112,STEP=8,SEG=16;
-  const gFade=(x,z)=>Math.max(0,.28*(1-Math.hypot(x,z)/122));
+  const gFade=(x,z)=>Math.max(0,.20*(1-Math.hypot(x,z)/122));
   for(let v=-LIM;v<=LIM;v+=STEP){
     for(let t=-LIM;t<LIM;t+=SEG){
       line(GB,v,0,t,v,0,t+SEG,c,gFade(v,t),gFade(v,t+SEG));
@@ -788,17 +801,17 @@ function render(time){
   // odbicie lustrzane na tafli lodu y=0 (góry, budowle, dym, fajerwerki, iskry i neon 3D)
   const Mr=M.map((v,i)=>i>=4&&i<8?-v:v);
   gl.uniformMatrix4fv(loc.m,false,new Float32Array(Mr));
-  gl.uniform1f(loc.dim,.44);
-  draw(ME,gl.LINES,false,true);                 // odbicie gór i fasad na lodzie
+  gl.uniform1f(loc.dim,.34);
+  draw(ME,gl.LINES,false,true);                 // odbicie gór i fasad na ciemnym lodzie
   gl.disable(gl.DEPTH_TEST);
   gl.uniform1f(loc.fogK,0);
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
-  gl.uniform1f(loc.dim,.28);
+  gl.uniform1f(loc.dim,.20);
   draw(SB,gl.POINTS,2,true);                    // odbicie dymu na lodzie
   gl.blendFunc(gl.ONE,gl.ONE);
-  gl.uniform1f(loc.dim,.40);
+  gl.uniform1f(loc.dim,.30);
   draw(LB,gl.LINES,false,true);                 // odbicie fajerwerków, iskier i neonu 3D
-  gl.uniform1f(loc.dim,.36);
+  gl.uniform1f(loc.dim,.26);
   draw(PB,gl.POINTS,true,true);                 // odbicie punktów świetlnych i węzłów neonu
   gl.disableVertexAttribArray(loc.p);gl.disableVertexAttribArray(loc.c);gl.disableVertexAttribArray(loc.s);gl.disableVertexAttribArray(loc.sd);
 
