@@ -200,9 +200,10 @@ vec3 skyAt(vec3 d0){
  if(aur>.005&&y>.06){
   float az=atan(d0.x,-d0.z);
   float w1=sin(az*3.2+t*.42)+.55*cos(az*6.4-t*.31)+.3*sin(az*11.+t*.6);
-  float b1=exp(-pow((y-.32-w1*.075)*8.5,2.));
+  float sc=mix(14.,8.5,aur); // kurtyna stopniowo się zwęża w miarę zanikania
+  float b1=exp(-pow((y-.32-w1*.075)*sc,2.));
   float w2=cos(az*2.6-t*.35)+.5*sin(az*5.8+t*.48);
-  float b2=exp(-pow((y-.46-w2*.085)*7.0,2.));
+  float b2=exp(-pow((y-.46-w2*.085)*(sc*.82),2.));
   float rays=.62+.38*sin(az*58.+w1*4.5-t*1.6); // pionowe cyfrowe promienie zorzy
   vec3 ac1=mix(vec3(.06,.95,.82),vec3(.12,.72,1.),smoothstep(.15,.48,y));
   vec3 ac2=mix(vec3(.14,.92,1.),vec3(.88,.22,1.),smoothstep(.34,.64,y));
@@ -1245,8 +1246,9 @@ addEventListener("resize",resize);resize();
 let last=performance.now(),acc=0,nextAuto=.3,clock=0;
 function frame(t){
   let dt=Math.min(.05,(t-last)/1000);last=t;clock+=dt;
-  aurora=Math.min(1,Math.max(0,aurora+(celebrating?dt*.38:-dt*.8))); // płynne pojawienie się cyfrowej zorzy o północy
   const sinceMid=(Date.now()-target)/1000;
+  // cyfrowa zorza: rozbłysk przez 3 s, potem stopniowe zmniejszanie i pełny zanik po 30 s
+  aurora=(sinceMid<=0||sinceMid>=30)?0:sinceMid<3?sinceMid/3:Math.pow((30-sinceMid)/27,1.35);
   // po 00:00 płynne przejście miasta w pomarańcz i złoto, a w 29.-30. minucie powrót do domyślnej palety
   gold=sinceMid<=0?0:sinceMid<1740?Math.min(1,sinceMid/6):Math.max(0,(1800-sinceMid)/60);
   fpsAcc+=dt;fpsFrames++;
